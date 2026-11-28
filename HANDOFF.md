@@ -2,7 +2,7 @@
 
 Stage 9, written by the agent. `C5 Consolidate in your own words`. A fresh session starts from this file, not from memory.
 
-Commit: see `git log -1`; the deployed commit is in `dist/build.txt` and the journal's Live now page.
+Commit: eeafe53 (deployed to https://sgilson7.github.io/cube-circles/).
 
 ## What this is
 
@@ -62,7 +62,13 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 
 ## What passed
 
-See `MEASUREMENTS.md` for the full check, the test count and the breaks, with the date.
+2026-11-28, commit eeafe53: `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`; the same browser check against https://sgilson7.github.io/cube-circles passed in three engines. `cargo test`: 95 passed. `break_tests.py`: 45 of 45 caught. More in `MEASUREMENTS.md`.
+
+Tokens (`python3 tools/tokens.py`):
+
+| When | Session | Calls | Context at first plan | Peak | Mean | Compactions | Re-read | Above 200k |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-28 14:46 | a2584090 | 172 | 172k (call 38) | 355k | 226k | 1 | 38.2M | 23% |
 
 ## The next action
 

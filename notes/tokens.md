@@ -5,3 +5,4 @@ One row per measured session, newest last (`python3 tools/tokens.py`). Each call
 | When | Session | Calls | Context at first plan | Peak | Mean | Compactions | Re-read | Above 200k |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 14:39 | a2584090 | 149 | 172k (call 38) | 332k | 207k | 1 | 30.3M | 19% |
+| 2026-11-28 14:46 | a2584090 | 172 | 172k (call 38) | 355k | 226k | 1 | 38.2M | 23% |

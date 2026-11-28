@@ -2,11 +2,11 @@
 
 The project's long-term memory, at most two pages. Rewrite it at each milestone (a stage boundary, a finished feature, a deploy) and before a handoff. After a compaction or in a new session, read this file and ask `tools/ask.py` for cards; do not re-read files it already summarises. `scripts/context_check.py` checks its size, its commit and the cards it cites.
 
-Commit: 8190891 (this rewrite is in the commit after it, "First build (T1)")
+Commit: eeafe53 (deployed; this rewrite is in the commit after it, "Live (T1)")
 
 ## Where the build is
 
-T1 built: idea 1 with the founders' bet and the outside observer, the page in a worker, 95 tests, 45 of 45 breaks caught. Next: the full check, the public repository `sgilson7/cube-circles`, GitHub Pages, the browser check against the live address, the *live* journal entry, the journal republished.
+T1 done and live: https://sgilson7.github.io/cube-circles/ from `sgilson7/cube-circles` (gh-pages, build 7a02ce15fac7). Full check and the live browser check passed in three engines; 95 tests; 45 of 45 breaks caught. Journal: First build page, *live* entry, Live now, republished (version 3). Waiting on the person: R2.1, and their friends' first use.
 
 ## Decisions in force
 
@@ -16,9 +16,8 @@ T1 built: idea 1 with the founders' bet and the outside observer, the page in a 
 
 ## What is next
 
-1. `./scripts/check.sh`, commit, `gh repo create sgilson7/cube-circles --public --source . --push`, enable Pages on `gh-pages`, `./scripts/publish.sh`.
-2. `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py`.
-3. Journal: screenshots entry and *live* entry, Live now page, republish (README there says how).
+1. The person's reading of R2.1 and the defaults (HANDOFF.md, The next action); new requests become T2 onwards.
+2. To redeploy: commit, `./scripts/publish.sh`, `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py`, a *live* entry, Live now, republish the journal.
 
 ## Files to reopen
 
