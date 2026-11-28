@@ -8,7 +8,12 @@ One row per assumption, surprise or open item. **Kind** is *divergence* (what wa
 
 | # | Kind | Assumed or found | What is true | What changed | Rule | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| R1.1 | | | | | | |
+| R1.1 | divergence | The opening prompt approves the plan in advance, so stage 3 could be skipped. | The same prompt asks me to write `PLAN.md` and stop until the journal's questions are answered. | I stop after the opening entry and `PLAN.md` this round; the advance approval applies from the next round on. BRIEF.md's Autonomy paragraph says both. | BRIEF.md, Autonomy | done |
+| R1.2 | finding | `./scripts/check.sh` would run on the untouched copy. | Steps 1 to 8 passed with 38 tests; step 9 failed: `No module named 'playwright'`. `./scripts/setup.sh` installed Playwright 1.63.0 and three engines into `.venv/`. | Playwright installed before any build step; `./scripts/check.sh` then passed in full, three engines. The baseline goes in `MEASUREMENTS.md` at stage 4. | | done |
+| R1.3 | finding | Playwright's Chromium could take a screenshot of a local SVG file. | `page.screenshot` timed out after 30 s in Chromium (fonts loaded, then nothing); WebKit took the same shot at once. Seen while drawing the journal's pictures, not in the browser check. | Journal screenshots use WebKit. If the browser check stalls in Chromium, look here first. | | open |
+| R1.4 | divergence | The review's §1.2 recommends one web worker per ring, with messages only on links between rings. | The cube of rings is 512 circles stepped once a week, which needs no parallelism by the review's own estimate (§1.1). | One worker runs the whole simulation; split by ring only if a measurement shows a week takes too long. Noted in the opening entry. | PLAN.md row 15 | open |
+| R1.5 | divergence | The review's §1.7 suggests checkpoints in IndexedDB for a run that lasts weeks. | Builder's default build keeps no browser storage (D17). | No storage: a run is rebuilt from its seed and week. CC-Q4 lets the person choose a shared or persistent world instead. | | open |
+| R1.6 | finding | The chat's last line could be read whole. | Its end is hidden behind the app's name labels; "[get visibility alongside it]" is a reading in `refs/BRIEF.md`. | The visibility rule (CC-6) rests on that reading and is flagged as the rule most open to correction. | journal CC-6 | open |
 
 ## Strings written by the agent
 
