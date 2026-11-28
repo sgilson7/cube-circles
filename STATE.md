@@ -2,31 +2,31 @@
 
 The project's long-term memory, at most two pages. Rewrite it at each milestone (a stage boundary, a finished feature, a deploy) and before a handoff. After a compaction or in a new session, read this file and ask `tools/ask.py` for cards; do not re-read files it already summarises. `scripts/context_check.py` checks its size, its commit and the cards it cites.
 
-Commit: (set by the commit that follows this rewrite; see `git log -1`)
+Commit: see `git log -1` (the commit that carries this rewrite: "Answers agreed, T1, DESIGN.md").
 
 ## Where the build is
 
-Stage 2 done, stopped at stage 3. The journal's opening entry, "The ten ideas" page and the plan entry are written (`../cube-circles-journal/index.html`); `PLAN.md` has 17 rows. No code. Waiting for the person's answers to CC-Q1 to CC-Q6.
+Stage 3 done: all six journal answers are the defaults (recorded in `../cube-circles-journal/answers.json`, *agreed* entry `2026-11-28-agreed`). T1 is the person's request: build idea 1 + founders + observer and publish to GitHub Pages under their account (sgilson7), with a page to watch a seed, pause, inspect down to a person, see transactions and rankings. Plan approved; build without stopping. No code yet.
 
 ## Decisions in force
 
-- R1.1: stop after the plan this round; from the next round the plan is approved in advance and deploys to GitHub Pages are granted once `./scripts/check.sh` passes.
-- Defaults the plan is built on: CC-Q1 A (idea 1 + modes 2 and 3 + commitment form), CC-Q2 A (8 and 8), CC-Q3 A (outside customers), CC-Q4 A (GitHub Pages), CC-Q5 A (reference price), CC-Q6 A (weekly at every level).
-- Rules CC-1 to CC-19 are in the opening entry; none is in `CLAUDE.md` yet (they move there on the answers).
-- R1.4 one worker; R1.5 no browser storage; R1.6 the visibility rule rests on a reading.
-- The friends are never named; credit "a friend's group-chat idea".
+- CC-Q1..Q6 all A; rules 26 to 33 in `CLAUDE.md`.
+- `DESIGN.md` is the build design (layout, the week's order, bounds, observer, results, views). Follow it; record departures in `SECOND-ORDER.md`.
+- R1.3: use WebKit for journal screenshots. R1.4 one worker. R1.5 no storage.
+- Journal is a private artifact: https://claude.ai/artifact/6eWz6wS6uhBnDnRRCJ46qp — rebuild the copy with `python3 ../cube-circles-journal/draw/publish_copy.py`, copy `../ideas/IDEAS.md` and `../lit-review/REVIEW.md` into `published/`, republish the same file path with the same `files` map (svgs under `img/ideas/`, the two .md as `text/plain`).
 
 ## What is next
 
-1. Read the answers (journal page store or a pasted line), record with `python3 tools/journal/decisions.py --answers "..."`, write an *agreed* entry, TRIAGE rows for non-defaults, move lasting rules into `CLAUDE.md`.
-2. PLAN.md rows 1 to 17 in order: glossary, `MEASUREMENTS.md`, rng.rs from `../builder/kits/realtime/crates/core/src/rng.rs`.
+1. `MEASUREMENTS.md` (PLAN row 2): baseline already measured — 38 tests, full check passing in three engines.
+2. Core: `rng.rs` from the kit, then `layout.rs`, `econ.rs`, tests with `tests/breaks.json` rows, `observer.rs`, `stats.rs`, `view.rs`, `api.rs` (DESIGN.md).
+3. Shim `Sim` struct; `web/worker.js`, `web/app.js`, `web/index.html`, `web/style.css`; `data/strings.json`, `data/ui.json`, `GLOSSARY.md` entries; `tests/browser/interactions.py`.
+4. `gh repo create sgilson7/cube-circles --public`, enable Pages on gh-pages, `./scripts/publish.sh`, browser check against the live address, *live* journal entry, HANDOFF.
 
 ## Files to reopen
 
-- `PLAN.md` (whole table, 17 rows)
-- `../cube-circles-journal/decisions.json`
-- `../cube-circles-journal/draw/ideas.py` (the pictures)
-- `SECOND-ORDER.md` rows R1.1 to R1.6
+- `DESIGN.md` (whole), `PLAN.md` table.
+- Template code: `crates/core/src/api.rs` (189 lines: start/act/ui pattern), `crates/shim/src/lib.rs`, `web/app.js`, `web/index.html` (CSP meta), `tests/breaks.json` (form: name, file, find, replace, test), `tests/browser/interactions.py` (`run(page, check, engine)`).
+- Page constraints: `crates/core/tests/boundary.rs:94` (forbidden page identifiers), `:411` (shim scan), `:495` (page scan).
 
 ## Cards the next session needs
 

@@ -49,7 +49,16 @@ Each model call re-reads the whole context, so what is read once is paid for on 
 
 ## Rules agreed for this project
 
-None yet. When the person answers the opening entry's questions, add each rule that applies to every later session here, with its journal ID.
+Agreed 2026-11-28 (journal entry `2026-11-28-agreed`; all six questions took their defaults).
+
+26. The friends in the chat are never named in the project, the journal, commits or the page; the idea is credited to "a friend's group-chat idea" (CC-17).
+27. Hiding the flows is a game mechanic about what an outside observer can infer, never a model of a real-world way of hiding money (CC-10).
+28. The brief's two claims are measured against controls, never assumed: the founders against a run with average founders on the same seed, the observer with required purchases on against off (CC-10, CC-11).
+29. No licence fee and no recruitment commission in the rules (CC-16).
+30. Money is whole units; every unit enters or leaves through a named source or sink, and the ledger identity is tested every week (CC-15).
+31. Size: 8 people a circle and 8 cubes a ring by default (CC-Q2); outside customers are the money source (CC-Q3); required purchases at the seller's cube's reference price (CC-Q5); every level rotates weekly (CC-Q6).
+32. Publishing: GitHub Pages from the public repository `cube-circles` once `./scripts/check.sh` passes; the journal is republished to its artifact after each entry (CC-Q4, R1.7).
+33. `builder/` is never edited; changes to Builder are proposals (CC-18).
 
 ## Stopping
 
