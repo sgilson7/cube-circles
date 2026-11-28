@@ -14,6 +14,7 @@ One row per assumption, surprise or open item. **Kind** is *divergence* (what wa
 | R1.4 | divergence | The review's §1.2 recommends one web worker per ring, with messages only on links between rings. | The cube of rings is 512 circles stepped once a week, which needs no parallelism by the review's own estimate (§1.1). | One worker runs the whole simulation; split by ring only if a measurement shows a week takes too long. Noted in the opening entry. | PLAN.md row 15 | open |
 | R1.5 | divergence | The review's §1.7 suggests checkpoints in IndexedDB for a run that lasts weeks. | Builder's default build keeps no browser storage (D17). | No storage: a run is rebuilt from its seed and week. CC-Q4 lets the person choose a shared or persistent world instead. | | open |
 | R1.6 | finding | The chat's last line could be read whole. | Its end is hidden behind the app's name labels; "[get visibility alongside it]" is a reading in `refs/BRIEF.md`. | The visibility rule (CC-6) rests on that reading and is flagged as the rule most open to correction. | journal CC-6 | open |
+| R1.7 | finding | The journal stays on disk; BRIEF.md grants only the GitHub repository and Pages. | The person asked in the session for the journal as an artifact. | Published privately at https://claude.ai/artifact/6eWz6wS6uhBnDnRRCJ46qp with the `db` capability, so the answer chips save there; `../cube-circles-journal/draw/publish_copy.py` makes the copy. Republish after every entry. | journal README | done |
 
 ## Strings written by the agent
 
