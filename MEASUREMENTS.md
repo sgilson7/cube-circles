@@ -6,11 +6,15 @@ The state measured rather than recalled, so later changes can be compared with i
 
 | What | Command | Result | When |
 | --- | --- | --- | --- |
-| Toolchain | `rustc --version; wasm-bindgen --version` | | |
-| Core tests | `./scripts/count-tests.sh` | | |
-| Full check | `./scripts/check.sh` | | |
-| WebAssembly size | printed by `./scripts/build.sh` | | |
-| Breaks caught | `python3 scripts/break_tests.py` | | |
+| Toolchain | `rustc --version; wasm-bindgen --version` | rustc 1.99.0, wasm-bindgen 0.2.127 | 2026-11-28 |
+| Core tests, baseline | `./scripts/count-tests.sh` | 38 (template) | 2026-11-28, 24a889b |
+| Full check, baseline | `./scripts/check.sh` | passed in three engines after Playwright was installed (R1.2) | 2026-11-28 |
+| Core tests, first build | `cargo test` | 95 run, all passed (66 unit, 15 boundary, 6 copy, 4 decade, 2 views, 2 no-storage) plus the ignored probe | 2026-11-28 |
+| WebAssembly size | printed by `./scripts/build.sh` | 578 KB | 2026-11-28 |
+| Breaks caught | `python3 scripts/break_tests.py` | 45 of 45, after reworking two (R2.14 and the last-week test) | 2026-11-28 |
+| A decade, three runs | `cargo test` timing of `views.rs` (debug, 1,040 weeks x 3 runs) | 3.8 s in a debug build; the page replays a jump in the release WebAssembly | 2026-11-28 |
+| Long-run economy | the probe, seeds 1 and 2, week 520 | about 2.04 million coins in and 1.72 million to materials a week; circle wealth 3,400 to 37,000, median 7,300; prices 50 to 78; about 650 of 1,688 required purchases violated a week; largest stock 83 against a bound of 2,160 | 2026-11-28 |
+| Founders and observer | the page, seed "cube", week 120 | founders' share 1.01% against 0.33% for the same circle without founders (average 0.20%); observer's optional-resale score about 45% with required purchases, about 98% without | 2026-11-28 |
 
 ## Not measured
 

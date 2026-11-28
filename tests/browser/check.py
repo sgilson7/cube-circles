@@ -133,7 +133,12 @@ def run_engine(p, engine, base, interactions):
     check(not seen["foreign"], f"no off-origin request at any point {seen['foreign']}")
     check(not seen["sockets"], f"no WebSocket {seen['sockets']}")
     check(not seen["popups"], f"no popup {seen['popups']}")
-    check(not seen["workers"] and sw == 0, f"no worker or service worker {seen['workers']} sw={sw}")
+    # Cube Circles (SECOND-ORDER R2.1): the person asked for the simulation
+    # to run in a web worker, so exactly one same-origin worker, worker.js,
+    # must start, and nothing else: no other worker, no service worker.
+    ours = [u for u in seen["workers"] if same_origin(u) and u.split("?")[0].endswith("/worker.js")]
+    check(len(ours) == 1 and len(seen["workers"]) == 1 and sw == 0,
+          f"exactly the simulation's one worker and no service worker {seen['workers']} sw={sw}")
     browser.close()
 
 

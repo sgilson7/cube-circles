@@ -1,16 +1,317 @@
 [
   {
-    "name": "an empty title is refused",
+    "name": "a missing title is refused",
     "file": "crates/core/src/page.rs",
-    "find": "if strings.title.trim().is_empty() {",
+    "find": "if title.trim().is_empty() {",
     "replace": "if false {",
-    "test": "an_empty_title_is_rejected_by_name"
+    "test": "a_missing_title_is_rejected_by_name"
+  },
+  {
+    "name": "an empty string is refused",
+    "file": "crates/core/src/page.rs",
+    "find": "if v.trim().is_empty() {",
+    "replace": "if false {",
+    "test": "an_empty_value_is_rejected_by_name"
   },
   {
     "name": "an unknown action is refused",
     "file": "crates/core/src/api.rs",
     "find": "other => return Err(format!(\"Unknown action \\\"{other}\\\".\")),",
     "replace": "_ => {}",
-    "test": "act_refuses_an_unknown_action"
+    "test": "an_unknown_action_is_refused_by_name"
+  },
+  {
+    "name": "keyed draws depend on their purpose",
+    "file": "crates/core/src/rng.rs",
+    "find": "^ (purpose as u64 + 1).wrapping_mul(0x8cb9_2ba7_2f3d_8dd7);",
+    "replace": ";",
+    "test": "keyed_generators_repeat_for_one_key_and_differ_for_another"
+  },
+  {
+    "name": "a cube has twelve edges",
+    "file": "crates/core/src/layout.rs",
+    "find": "for bit in [1, 2, 4] {",
+    "replace": "for bit in [1, 2] {",
+    "test": "a_cube_has_twelve_edges_and_every_corner_three"
+  },
+  {
+    "name": "the dri rotates through every member",
+    "file": "crates/core/src/layout.rs",
+    "find": "week % self.people",
+    "replace": "week % 4",
+    "test": "in_eight_weeks_each_member_is_dri_once"
+  },
+  {
+    "name": "top links follow the contact cube",
+    "file": "crates/core/src/layout.rs",
+    "find": "let cube = self.contact_cube(week);",
+    "replace": "let cube = 0;",
+    "test": "top_links_join_the_contact_circles_of_the_contact_cubes"
+  },
+  {
+    "name": "appeal has a floor",
+    "file": "crates/core/src/econ.rs",
+    "find": "let near = (radius - d).max(0);",
+    "replace": "let near = radius - d;",
+    "test": "appeal_is_full_on_the_taste_and_the_floor_beyond_the_radius"
+  },
+  {
+    "name": "split hands out the leftover coins",
+    "file": "crates/core/src/econ.rs",
+    "find": "for k in 0..(total - given) as usize {",
+    "replace": "for k in 0..0 {",
+    "test": "split_gives_whole_coins_in_proportion_and_adds_up"
+  },
+  {
+    "name": "the reference price is the lower median",
+    "file": "crates/core/src/econ.rs",
+    "find": "v[(v.len() - 1) / 2]",
+    "replace": "v[v.len() / 2]",
+    "test": "the_lower_median_of_a_hand_made_set"
+  },
+  {
+    "name": "price rises on high sell-through",
+    "file": "crates/core/src/econ.rs",
+    "find": "if sell_through >= p.sell_high {",
+    "replace": "if sell_through > p.sell_high + 1000 {",
+    "test": "price_steps_up_down_or_holds_by_sell_through"
+  },
+  {
+    "name": "slip shrinks with skill and never goes negative",
+    "file": "crates/core/src/econ.rs",
+    "find": "p.slip * (1400 - skill).max(0) / 800",
+    "replace": "p.slip * (1400 - skill) / 800",
+    "test": "a_skilled_dri_slips_less"
+  },
+  {
+    "name": "a buyer short of cash violates",
+    "file": "crates/core/src/econ.rs",
+    "find": "let status = if self.cash[b] < amount {",
+    "replace": "let status = if false {",
+    "test": "a_buyer_short_of_cash_violates_and_nothing_moves"
+  },
+  {
+    "name": "a seller short of stock is short",
+    "file": "crates/core/src/econ.rs",
+    "find": "} else if units < p.required_units {",
+    "replace": "} else if false {",
+    "test": "a_seller_short_of_stock_sells_what_it_has"
+  },
+  {
+    "name": "required purchases go both ways",
+    "file": "crates/core/src/econ.rs",
+    "find": "for (buyer, seller) in pairs {",
+    "replace": "for (buyer, seller) in pairs.into_iter().take(1) {",
+    "test": "a_week_makes_one_commitment_per_key_and_1688_in_all"
+  },
+  {
+    "name": "outside customers spend only the budget",
+    "file": "crates/core/src/econ.rs",
+    "find": "let spend = split(p.budget, &weights);",
+    "replace": "let spend = split(p.budget * 2, &weights);",
+    "test": "with_ample_stock_a_cube_spends_its_budget_and_no_more"
+  },
+  {
+    "name": "outside money is counted in",
+    "file": "crates/core/src/econ.rs",
+    "find": "            self.money_in += amount;\n",
+    "replace": "",
+    "test": "the_ledger_identity_holds_every_week"
+  },
+  {
+    "name": "shares round up",
+    "file": "crates/core/src/econ.rs",
+    "find": "(amount * permille + 999) / 1000",
+    "replace": "amount * permille / 1000",
+    "test": "pay_and_spoilage_worked_by_hand_for_one_circle"
+  },
+  {
+    "name": "visibility counts up to three sources",
+    "file": "crates/core/src/econ.rs",
+    "find": "1000 + p.visibility_step * sources.min(p.visibility_sources)",
+    "replace": "1000 + p.visibility_step * sources",
+    "test": "reselling_raises_visibility"
+  },
+  {
+    "name": "no optional purchase without a margin",
+    "file": "crates/core/src/econ.rs",
+    "find": ".filter(|(m, _)| *m > 0)",
+    "replace": ".filter(|_| true)",
+    "test": "no_optional_purchase_without_a_positive_margin"
+  },
+  {
+    "name": "founders get their extra skill",
+    "file": "crates/core/src/econ.rs",
+    "find": "skill[p] = skill[p] * (1000 + params.founders_strength) / 1000;",
+    "replace": "skill[p] = skill[p];",
+    "test": "founders_have_raised_skill_and_the_control_does_not"
+  },
+  {
+    "name": "pay bounds money over a decade",
+    "file": "crates/core/src/econ.rs",
+    "find": "let mut each = (share_up(self.cash[c], p.pay) + people - 1) / people;",
+    "replace": "let mut each = 0;",
+    "test": "the_economy_neither_runs_away_nor_runs_down"
+  },
+  {
+    "name": "production limited by cash keeps goods and money bounded over a decade",
+    "file": "crates/core/src/econ.rs",
+    "find": "let units = p.output.min(self.cash[c] / self.cost[c]);",
+    "replace": "let units = p.output * 40;",
+    "test": "money_and_goods_stay_below_the_stated_bounds_for_a_decade"
+  },
+  {
+    "name": "prices keep moving over a decade",
+    "file": "crates/core/src/econ.rs",
+    "find": "let mut next = price_step(self.price[c], st, &p);\n            let s = slip_size(skill, &p) as i32;",
+    "replace": "let mut next = self.price[c];\n            let s = 0;",
+    "test": "the_economy_never_freezes"
+  },
+  {
+    "name": "the seed shapes the decade",
+    "file": "crates/core/src/rng.rs",
+    "find": "let key = seed\n",
+    "replace": "let key = 0\n",
+    "test": "the_same_seed_gives_the_same_decade_and_another_seed_does_not"
+  },
+  {
+    "name": "the observer shares by takings",
+    "file": "crates/core/src/observer.rs",
+    "find": "*denom.entry(a).or_insert(0) += rr(b);",
+    "replace": "*denom.entry(a).or_insert(0) += 1;",
+    "test": "a_lone_payer_is_placed_exactly"
+  },
+  {
+    "name": "an opened ledger is known exactly",
+    "file": "crates/core/src/observer.rs",
+    "find": "        if is_open(a) || is_open(b) {\n            let f",
+    "replace": "        if false {\n            let f",
+    "test": "opening_every_ledger_scores_1000"
+  },
+  {
+    "name": "the observer takes off expected required amounts",
+    "file": "crates/core/src/observer.rs",
+    "find": "let e = expected(a, b);",
+    "replace": "let e = 0;",
+    "test": "the_observer_takes_off_the_expected_required_amounts"
+  },
+  {
+    "name": "gini of hand-made sets",
+    "file": "crates/core/src/stats.rs",
+    "find": "(2000 * ranked - 1000 * (n + 1) * sum)",
+    "replace": "(1000 * ranked - 1000 * (n + 1) * sum)",
+    "test": "gini_of_hand_made_sets"
+  },
+  {
+    "name": "kurtosis is excess over a bell curve",
+    "file": "crates/core/src/stats.rs",
+    "find": "as i64 - 3000",
+    "replace": "as i64",
+    "test": "kurtosis_of_hand_made_sets"
+  },
+  {
+    "name": "autocorrelation uses the previous change",
+    "file": "crates/core/src/stats.rs",
+    "find": "num += d[i] * d[i - 1];",
+    "replace": "num += d[i] * d[i];",
+    "test": "autocorrelation_of_hand_made_series"
+  },
+  {
+    "name": "random exchange reaches gini near one half",
+    "file": "crates/core/src/stats.rs",
+    "find": "            if !exchange {\n",
+    "replace": "            if true {\n",
+    "test": "the_closed_random_exchange_run_conserves_money_and_reaches_gini_near_one_half"
+  },
+  {
+    "name": "ticks wait while paused",
+    "file": "crates/core/src/api.rs",
+    "find": "                if self.playing {\n                    let n",
+    "replace": "                if true {\n                    let n",
+    "test": "ticks_step_while_playing_and_not_while_paused"
+  },
+  {
+    "name": "jumping back replays",
+    "file": "crates/core/src/api.rs",
+    "find": "if target < self.main.week {",
+    "replace": "if false {",
+    "test": "jumping_back_replays_the_same_history"
+  },
+  {
+    "name": "the address sets the seed",
+    "file": "crates/core/src/api.rs",
+    "find": "                    self.seed = seed_from(&self.seed_text);\n                }\n                \"founders\"",
+    "replace": "                }\n                \"founders\"",
+    "test": "a_seed_in_the_address_gives_the_same_world_and_another_differs"
+  },
+  {
+    "name": "at most three ledgers",
+    "file": "crates/core/src/api.rs",
+    "find": "if self.opened.len() >= MAX_OPENED {",
+    "replace": "if false {",
+    "test": "at_most_three_ledgers_open"
+  },
+  {
+    "name": "moving founders keeps the week",
+    "file": "crates/core/src/api.rs",
+    "find": "self.params.founders = place(value, self.layout().circles())?;\n                let week = self.main.week;",
+    "replace": "self.params.founders = place(value, self.layout().circles())?;\n                let week = 0;",
+    "test": "moving_the_founders_reruns_to_the_same_week"
+  },
+  {
+    "name": "the comparison run has no required purchases",
+    "file": "crates/core/src/api.rs",
+    "find": "unrequired.required = false;",
+    "replace": "",
+    "test": "the_three_runs_differ_only_where_their_rules_do"
+  },
+  {
+    "name": "the run stops at its last week",
+    "file": "crates/core/src/api.rs",
+    "find": "        if self.main.week >= self.max_weeks() {\n            self.playing = false;\n            return;",
+    "replace": "        if false {\n            self.playing = false;\n            return;",
+    "test": "the_run_stops_at_the_last_week"
+  },
+  {
+    "name": "the glossary counts come from the rules",
+    "file": "crates/core/src/api.rs",
+    "find": "(\"circles\", p.layout.circles().to_string()),",
+    "replace": "(\"circles\", \"0\".to_string()),",
+    "test": "the_page_learns_the_hand_worked_counts_from_the_glossary"
+  },
+  {
+    "name": "every screen finds its strings",
+    "file": "crates/core/src/view.rs",
+    "find": "heading: s.text(\"panel.week\"),",
+    "replace": "heading: s.text(\"panel.weak\"),",
+    "test": "every_screen_draws_with_every_string_filled"
+  },
+  {
+    "name": "tiers are fifths",
+    "file": "crates/core/src/view.rs",
+    "find": "tier[i] = (rank * 5 / n.max(1)) as i64 + 1;",
+    "replace": "tier[i] = (rank * 4 / n.max(1)) as i64 + 1;",
+    "test": "tiers_split_places_into_fifths_richest_first"
+  },
+  {
+    "name": "sine past a right angle",
+    "file": "crates/core/src/view.rs",
+    "find": "91..=180 => SIN[(180 - a) as usize],",
+    "replace": "91..=180 => SIN[(a - 90) as usize],",
+    "test": "sine_and_cosine_at_the_quarters"
+  },
+  {
+    "name": "money has thousands separators",
+    "file": "crates/core/src/view.rs",
+    "find": "if i > 0 && (digits.len() - i).is_multiple_of(3) {",
+    "replace": "if false {",
+    "test": "numbers_are_written_by_hand_rules"
+  },
+  {
+    "name": "corners of the drawn cube are apart",
+    "file": "crates/core/src/view.rs",
+    "find": "+ (2 * y - 1) * s * 45 / 200,",
+    "replace": "+ 0,",
+    "test": "the_drawn_cube_puts_top_corners_above_and_no_two_corners_together"
   }
 ]

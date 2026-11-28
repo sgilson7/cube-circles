@@ -1,0 +1,1161 @@
+//! The economy: one world stepped a week at a time (DESIGN.md, The week).
+//!
+//! Money is whole coins (CC-15). It enters only from outside customers and
+//! leaves only through production costs and people's consumption; every
+//! other movement is between circles or from a circle to its members, so
+//! `money held = money at the start + money in - money out` every week
+//! (`ledger_holds`). Goods enter by production and leave by sale to outside
+//! customers or by spoilage.
+//!
+//! There is no licence fee and no recruitment commission (CC-16): the kinds
+//! of movement are the closed list in `Kind`.
+//!
+//! The arrays are indexed by circle, person or cube (structure of arrays),
+//! so several arrays share one index; clippy's range-loop lint is allowed
+//! for that reason.
+#![allow(clippy::needless_range_loop)]
+
+use std::collections::VecDeque;
+
+use serde::Serialize;
+
+use crate::layout::{Layout, Link};
+use crate::rng::Rng;
+
+/// What each keyed draw is for (`Rng::keyed`).
+pub mod purpose {
+    pub const SKILL: u32 = 1;
+    pub const MAIN_PRODUCT: u32 = 2;
+    pub const TASTE: u32 = 3;
+    pub const VARIANT: u32 = 4;
+    pub const DRIFT: u32 = 5;
+    pub const PERCEIVE: u32 = 6;
+    pub const SLIP: u32 = 7;
+    pub const EXCHANGE: u32 = 8;
+}
+
+/// Every number a rule uses. Permille values are thousandths.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Params {
+    pub layout: Layout,
+    /// Coins each circle starts with.
+    pub start_cash: i64,
+    /// Units a circle can make in a week.
+    pub output: i64,
+    /// Cost of a unit for a circle of skill 1000; a circle pays
+    /// `base_cost * 1000 / quality`, rounded up.
+    pub base_cost: i64,
+    /// Units in each required purchase.
+    pub required_units: i64,
+    /// Whether required purchases happen (the observer's comparison run
+    /// turns them off).
+    pub required: bool,
+    /// Most units a DRI buys from one neighbour for resale in a week.
+    pub optional_units: i64,
+    /// Most of a circle's cash spent on optional purchases in a week.
+    pub optional_share: i64,
+    /// Each cube's outside customers spend this much a week.
+    pub budget: i64,
+    /// A variant this far from the customers' taste or further gets the
+    /// floor appeal.
+    pub radius: i64,
+    /// Appeal at or beyond the radius, permille of quality.
+    pub appeal_floor: i64,
+    /// Variants and tastes stay this close to the cube's main product.
+    pub band: i64,
+    /// Visibility a circle gains for each resold source, permille.
+    pub visibility_step: i64,
+    /// Resold sources that count towards visibility.
+    pub visibility_sources: i64,
+    pub spoil: i64,
+    pub pay: i64,
+    pub consume: i64,
+    /// Largest weekly step of the customers' taste.
+    pub drift: i64,
+    /// How far a DRI of skill 1000 moves the variant towards the taste they
+    /// perceive in a week.
+    pub nudge: i64,
+    /// How far a DRI of skill 700 misjudges the taste, at most.
+    pub misjudge: i64,
+    pub price_up: i64,
+    pub price_down: i64,
+    pub sell_high: i64,
+    pub sell_low: i64,
+    /// Largest random slip of a price for a DRI of skill 600, permille.
+    pub slip: i64,
+    pub price_start: i64,
+    pub price_max: i64,
+    pub skill_low: i64,
+    pub skill_high: i64,
+    /// The founders' circle and how much their members' skill is raised,
+    /// permille. Strength 0 means no founders.
+    pub founders: u32,
+    pub founders_strength: i64,
+}
+
+impl Params {
+    pub fn defaults(layout: Layout) -> Params {
+        Params {
+            layout,
+            start_cash: 8_000,
+            output: 80,
+            base_cost: 50,
+            required_units: 10,
+            required: true,
+            optional_units: 10,
+            optional_share: 200,
+            budget: 64_000,
+            radius: 400,
+            appeal_floor: 300,
+            band: 200,
+            visibility_step: 150,
+            visibility_sources: 3,
+            spoil: 100,
+            pay: 100,
+            consume: 100,
+            drift: 20,
+            nudge: 20,
+            misjudge: 90,
+            price_up: 50,
+            price_down: 50,
+            sell_high: 900,
+            sell_low: 500,
+            slip: 30,
+            price_start: 100,
+            price_max: 400,
+            skill_low: 700,
+            skill_high: 1300,
+            founders: 0,
+            founders_strength: 400,
+        }
+    }
+
+    /// The most money a circle can take in a week: the whole of its cube's
+    /// outside budget, plus every link's required and optional sales at the
+    /// highest price. A circle has at most 8 links: 3 cube edges, 2 ring
+    /// links and 3 edges of the cube of rings.
+    pub fn income_max(&self) -> i64 {
+        self.budget + 8 * (self.required_units + self.optional_units) * self.price_max
+    }
+    /// A circle's cash after pay stays below this (CC-14): pay takes at
+    /// least a tenth, so cash after pay is at most nine tenths of (cash +
+    /// income), whose fixed point is 9 x income_max.
+    pub fn cash_bound(&self) -> i64 {
+        9 * self.income_max() + 1000
+    }
+    /// A person's savings stay below this: pay per person is at most
+    /// (cash before pay) / (10 x people) rounded up, cash before pay is at
+    /// most cash_bound + income_max, and consumption takes a tenth.
+    pub fn savings_bound(&self) -> i64 {
+        9 * ((self.cash_bound() + self.income_max()) / (10 * self.layout.people as i64) + 1)
+    }
+    /// A stock of goods stays below this: a week adds at most the output
+    /// plus every link's required and optional purchases, and spoilage takes
+    /// a tenth, rounded up.
+    pub fn stock_bound(&self) -> i64 {
+        9 * (self.output + 8 * (self.required_units + self.optional_units))
+    }
+}
+
+/// The closed list of ways money or goods move.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Kind {
+    Required,
+    Optional,
+    Outside,
+    Production,
+    Pay,
+    Consumption,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 6] = [
+        Kind::Required,
+        Kind::Optional,
+        Kind::Outside,
+        Kind::Production,
+        Kind::Pay,
+        Kind::Consumption,
+    ];
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Required => "required",
+            Kind::Optional => "optional",
+            Kind::Outside => "outside",
+            Kind::Production => "production",
+            Kind::Pay => "pay",
+            Kind::Consumption => "consumption",
+        }
+    }
+}
+
+/// How a required purchase ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Status {
+    /// Goods and money moved in full.
+    Discharged,
+    /// The seller had fewer units than required; what there was moved.
+    Short,
+    /// The buyer could not pay; nothing moved.
+    Violated,
+    /// Not a commitment.
+    Plain,
+}
+
+/// Who is on each end of a movement besides circles.
+pub const OUTSIDE: u32 = u32::MAX;
+pub const SINK: u32 = u32::MAX - 1;
+
+/// One movement of money (and goods, when units is above 0).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tx {
+    pub week: u32,
+    pub kind: Kind,
+    /// The payer: a circle, OUTSIDE, or for consumption the circle whose
+    /// members spent.
+    pub from: u32,
+    /// The payee: a circle, SINK, or for pay the circle whose members
+    /// were paid.
+    pub to: u32,
+    pub units: i64,
+    pub amount: i64,
+    /// For an outside sale, the circle whose product was sold.
+    pub source: u32,
+    pub status: Status,
+}
+
+/// A required purchase for one week: one per key (week, buyer, seller).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Commitment {
+    pub week: u32,
+    pub buyer: u32,
+    pub seller: u32,
+    pub units: i64,
+    pub price: i64,
+    pub status: Status,
+}
+
+/// Units of another circle's product held for resale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Lot {
+    pub source: u32,
+    pub units: i64,
+}
+
+/// One week's totals for a whole world.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Totals {
+    pub outside_in: i64,
+    pub production: i64,
+    pub consumption: i64,
+    pub pay: i64,
+    pub required_money: i64,
+    pub optional_money: i64,
+    pub discharged: u32,
+    pub short: u32,
+    pub violated: u32,
+    pub optional_count: u32,
+    pub outside_units: i64,
+    pub spoiled: i64,
+    pub produced: i64,
+    pub prices_changed: u32,
+}
+
+/// One week's inter-circle payment, for the observer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Flow {
+    pub buyer: u32,
+    pub seller: u32,
+    pub amount: i64,
+    pub required: bool,
+}
+
+/// Weeks of transactions kept for the page.
+pub const TX_WEEKS: usize = 26;
+/// Weeks of each person's savings kept for the page.
+pub const PERSON_WEEKS: usize = 52;
+
+#[derive(Debug, Clone)]
+pub struct World {
+    pub params: Params,
+    pub seed: u64,
+    /// Weeks run so far; the next step runs week number `week`.
+    pub week: u32,
+    /// Whether to keep transactions and people's histories (the main run).
+    pub record: bool,
+
+    pub skill: Vec<i64>,
+    pub savings: Vec<i64>,
+    pub paid_last: Vec<i64>,
+
+    pub cash: Vec<i64>,
+    pub own: Vec<i64>,
+    pub lots: Vec<Vec<Lot>>,
+    pub price: Vec<i64>,
+    pub cost: Vec<i64>,
+    pub quality: Vec<i64>,
+    pub variant: Vec<i64>,
+    pub sold: Vec<i64>,
+    pub offered: Vec<i64>,
+    pub visibility: Vec<i64>,
+    pub revenue_week: Vec<i64>,
+    pub spent_week: Vec<i64>,
+
+    pub main_product: Vec<i64>,
+    pub taste: Vec<i64>,
+    pub reference: Vec<i64>,
+
+    pub money_start: i64,
+    pub money_in: i64,
+    pub money_out: i64,
+
+    pub links: Vec<Link>,
+    pub commitments: Vec<Commitment>,
+    pub flows: Vec<Flow>,
+    pub txs: VecDeque<Vec<Tx>>,
+    pub totals: Vec<Totals>,
+    /// Per week, per circle: wealth (cash plus members' savings), price,
+    /// revenue, profit.
+    pub wealth: Vec<Vec<i32>>,
+    pub prices: Vec<Vec<i32>>,
+    pub revenue: Vec<Vec<i32>>,
+    pub profit: Vec<Vec<i32>>,
+    pub person_savings: VecDeque<Vec<i32>>,
+}
+
+/// How much outside customers like a product: its quality, scaled from the
+/// floor (at or beyond the radius from their taste) up to full (on it).
+pub fn appeal(quality: i64, variant: i64, taste: i64, radius: i64, floor: i64) -> i64 {
+    let d = (variant - taste).abs();
+    let near = (radius - d).max(0);
+    quality * (floor + (1000 - floor) * near / radius) / 1000
+}
+
+/// Splits `total` in proportion to `weights`, in whole coins, giving the
+/// leftover coins one each to the largest remainders (lower index first on
+/// a tie). The parts add to `total` exactly when any weight is above 0.
+pub fn split(total: i64, weights: &[i64]) -> Vec<i64> {
+    let sum: i128 = weights.iter().map(|&w| w as i128).sum();
+    if sum <= 0 {
+        return vec![0; weights.len()];
+    }
+    let mut parts = Vec::with_capacity(weights.len());
+    let mut rems = Vec::with_capacity(weights.len());
+    for (i, &w) in weights.iter().enumerate() {
+        let num = total as i128 * w as i128;
+        parts.push((num / sum) as i64);
+        rems.push((num % sum, i));
+    }
+    let given: i64 = parts.iter().sum();
+    rems.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    for k in 0..(total - given) as usize {
+        parts[rems[k].1] += 1;
+    }
+    parts
+}
+
+/// The lower median: the middle value, or the lower of the two middle ones.
+pub fn lower_median(values: &[i64]) -> i64 {
+    let mut v = values.to_vec();
+    v.sort();
+    v[(v.len() - 1) / 2]
+}
+
+/// The next week's price from this week's sell-through (permille), before
+/// the slip: up a step when nearly everything sold, down a step when under
+/// half did, else held. A step is at least one coin.
+pub fn price_step(price: i64, sell_through: i64, p: &Params) -> i64 {
+    if sell_through >= p.sell_high {
+        price + (price * p.price_up / 1000).max(1)
+    } else if sell_through < p.sell_low {
+        price - (price * p.price_down / 1000).max(1)
+    } else {
+        price
+    }
+}
+
+/// The largest slip, permille, for a DRI of this skill: the full slip at
+/// skill 600, none at 1400 or above.
+pub fn slip_size(skill: i64, p: &Params) -> i64 {
+    p.slip * (1400 - skill).max(0) / 800
+}
+
+fn add_lot(lots: &mut Vec<Lot>, source: u32, units: i64) {
+    match lots.iter_mut().find(|l| l.source == source) {
+        Some(l) => l.units += units,
+        None => lots.push(Lot { source, units }),
+    }
+}
+
+/// A tenth (or the given share) rounded up, so a stock or a balance always
+/// shrinks while above 0.
+fn share_up(amount: i64, permille: i64) -> i64 {
+    (amount * permille + 999) / 1000
+}
+
+impl World {
+    pub fn new(params: Params, seed: u64, record: bool) -> World {
+        let l = params.layout;
+        let circles = l.circles() as usize;
+        let persons = l.persons() as usize;
+        let cubes = l.all_cubes() as usize;
+        let mut skill = vec![0; persons];
+        for p in 0..persons {
+            let mut r = Rng::keyed(seed, 0, p as u32, purpose::SKILL);
+            skill[p] = r.between(params.skill_low as i32, params.skill_high as i32) as i64;
+            if params.founders_strength > 0 && l.circle_of_person(p as u32) == params.founders {
+                skill[p] = skill[p] * (1000 + params.founders_strength) / 1000;
+            }
+        }
+        let mut main_product = vec![0; cubes];
+        let mut taste = vec![0; cubes];
+        for k in 0..cubes {
+            main_product[k] = Rng::keyed(seed, 0, k as u32, purpose::MAIN_PRODUCT).below(10_000) as i64;
+            let b = params.band as i32;
+            taste[k] = main_product[k] + Rng::keyed(seed, 0, k as u32, purpose::TASTE).between(-b, b) as i64;
+        }
+        let mut quality = vec![0; circles];
+        let mut cost = vec![0; circles];
+        let mut variant = vec![0; circles];
+        for c in 0..circles {
+            let members: i64 = (0..l.people).map(|m| skill[l.person(c as u32, m) as usize]).sum();
+            quality[c] = members / l.people as i64;
+            cost[c] = (params.base_cost * 1000 + quality[c] - 1) / quality[c];
+            let b = params.band as i32;
+            variant[c] =
+                main_product[c / 8] + Rng::keyed(seed, 0, c as u32, purpose::VARIANT).between(-b, b) as i64;
+        }
+        let money_start = params.start_cash * circles as i64;
+        World {
+            seed,
+            week: 0,
+            record,
+            skill,
+            savings: vec![0; persons],
+            paid_last: vec![0; persons],
+            cash: vec![params.start_cash; circles],
+            own: vec![0; circles],
+            lots: vec![Vec::new(); circles],
+            price: vec![params.price_start; circles],
+            cost,
+            quality,
+            variant,
+            sold: vec![0; circles],
+            offered: vec![0; circles],
+            visibility: vec![1000; circles],
+            revenue_week: vec![0; circles],
+            spent_week: vec![0; circles],
+            reference: vec![params.price_start; cubes],
+            main_product,
+            taste,
+            money_start,
+            money_in: 0,
+            money_out: 0,
+            links: Vec::new(),
+            commitments: Vec::new(),
+            flows: Vec::new(),
+            txs: VecDeque::new(),
+            totals: Vec::new(),
+            wealth: Vec::new(),
+            prices: Vec::new(),
+            revenue: Vec::new(),
+            profit: Vec::new(),
+            person_savings: VecDeque::new(),
+            params,
+        }
+    }
+
+    pub fn layout(&self) -> Layout {
+        self.params.layout
+    }
+
+    /// Money held now: every circle's cash and every person's savings.
+    pub fn money_held(&self) -> i64 {
+        self.cash.iter().sum::<i64>() + self.savings.iter().sum::<i64>()
+    }
+
+    /// The ledger identity (CC-15).
+    pub fn ledger_holds(&self) -> bool {
+        self.money_held() == self.money_start + self.money_in - self.money_out
+    }
+
+    /// A circle's wealth: its cash and its members' savings.
+    pub fn wealth_of(&self, circle: u32) -> i64 {
+        let l = self.layout();
+        self.cash[circle as usize]
+            + (0..l.people)
+                .map(|m| self.savings[l.person(circle, m) as usize])
+                .sum::<i64>()
+    }
+
+    /// Units held for sale: the circle's own product and its resale lots.
+    pub fn stock_of(&self, circle: u32) -> i64 {
+        self.own[circle as usize] + self.lots[circle as usize].iter().map(|l| l.units).sum::<i64>()
+    }
+
+    pub fn dri(&self, circle: u32, week: u32) -> u32 {
+        let l = self.layout();
+        l.person(circle, l.dri_member(week))
+    }
+
+    /// The circles linked to `circle` this week.
+    pub fn partners(&self, circle: u32) -> Vec<u32> {
+        partners_in(&self.links, circle)
+    }
+
+    fn appeal_in_cube(&self, source: u32, cube: usize) -> i64 {
+        let p = &self.params;
+        appeal(
+            self.quality[source as usize],
+            self.variant[source as usize],
+            self.taste[cube],
+            p.radius,
+            p.appeal_floor,
+        )
+    }
+
+    /// Last week's sell-through, permille; 0 before any market.
+    pub fn sell_through(&self, circle: u32) -> i64 {
+        let c = circle as usize;
+        if self.offered[c] == 0 {
+            0
+        } else {
+            self.sold[c] * 1000 / self.offered[c]
+        }
+    }
+
+    /// Runs one week (DESIGN.md, The week, steps 1 to 10).
+    pub fn step(&mut self) {
+        let w = self.week;
+        let l = self.layout();
+        let p = self.params.clone();
+        let circles = l.circles() as usize;
+        let mut txs: Vec<Tx> = Vec::new();
+        let mut t = Totals::default();
+        self.commitments.clear();
+        self.flows.clear();
+        self.revenue_week = vec![0; circles];
+        self.spent_week = vec![0; circles];
+        let mut produced_cost = vec![0i64; circles];
+
+        // 1. Rotate: this week's links follow the contact circles and cubes.
+        self.links = l.links(w);
+
+        // 2. Produce what cash covers.
+        for c in 0..circles {
+            let units = p.output.min(self.cash[c] / self.cost[c]);
+            if units > 0 {
+                let amount = units * self.cost[c];
+                self.cash[c] -= amount;
+                self.own[c] += units;
+                self.money_out += amount;
+                produced_cost[c] = amount;
+                t.production += amount;
+                t.produced += units;
+                txs.push(Tx {
+                    week: w,
+                    kind: Kind::Production,
+                    from: c as u32,
+                    to: SINK,
+                    units,
+                    amount,
+                    source: c as u32,
+                    status: Status::Plain,
+                });
+            }
+        }
+
+        // 3. Each cube's reference price: the lower median of its circles'
+        // posted prices.
+        for k in 0..l.all_cubes() as usize {
+            self.reference[k] = lower_median(&self.price[k * 8..k * 8 + 8]);
+        }
+
+        // 4. Required purchases, each link both ways, as commitments.
+        if p.required {
+            let links = self.links.clone();
+            for (i, link) in links.iter().enumerate() {
+                let pairs = if (w as usize + i).is_multiple_of(2) {
+                    [(link.a, link.b), (link.b, link.a)]
+                } else {
+                    [(link.b, link.a), (link.a, link.b)]
+                };
+                for (buyer, seller) in pairs {
+                    let c = self.required_purchase(w, buyer, seller, &mut txs, &mut t);
+                    self.commitments.push(c);
+                }
+            }
+        }
+
+        // 5. Optional resale: each DRI buys from neighbours whose product
+        // should sell at a margin. Circles take turns from a rotating start.
+        for n in 0..circles {
+            let c = ((n + w as usize * 37) % circles) as u32;
+            self.optional_purchases(w, c, &mut txs, &mut t);
+        }
+
+        // 6. Outside customers spend each cube's budget.
+        for k in 0..l.all_cubes() as usize {
+            self.outside_market(w, k, &mut txs, &mut t);
+        }
+
+        // 7. Spoilage.
+        for c in 0..circles {
+            let s = share_up(self.own[c], p.spoil);
+            self.own[c] -= s;
+            t.spoiled += s;
+            for lot in self.lots[c].iter_mut() {
+                let s = share_up(lot.units, p.spoil);
+                lot.units -= s;
+                t.spoiled += s;
+            }
+            self.lots[c].retain(|lot| lot.units > 0);
+        }
+
+        // 8. Pay and consumption.
+        let people = l.people as i64;
+        for c in 0..circles {
+            let mut each = (share_up(self.cash[c], p.pay) + people - 1) / people;
+            if each * people > self.cash[c] {
+                each = self.cash[c] / people;
+            }
+            let pay = each * people;
+            self.cash[c] -= pay;
+            t.pay += pay;
+            let mut consumed = 0;
+            for m in 0..l.people {
+                let person = l.person(c as u32, m) as usize;
+                self.savings[person] += each;
+                self.paid_last[person] = each;
+                let eat = share_up(self.savings[person], p.consume);
+                self.savings[person] -= eat;
+                consumed += eat;
+            }
+            self.money_out += consumed;
+            t.consumption += consumed;
+            if pay > 0 {
+                txs.push(Tx {
+                    week: w,
+                    kind: Kind::Pay,
+                    from: c as u32,
+                    to: c as u32,
+                    units: 0,
+                    amount: pay,
+                    source: c as u32,
+                    status: Status::Plain,
+                });
+            }
+            if consumed > 0 {
+                txs.push(Tx {
+                    week: w,
+                    kind: Kind::Consumption,
+                    from: c as u32,
+                    to: SINK,
+                    units: 0,
+                    amount: consumed,
+                    source: c as u32,
+                    status: Status::Plain,
+                });
+            }
+        }
+
+        // 9. Taste drifts; each DRI moves the variant towards the taste as
+        // they perceive it.
+        for k in 0..l.all_cubes() as usize {
+            let step =
+                Rng::keyed(self.seed, w, k as u32, purpose::DRIFT).between(-(p.drift as i32), p.drift as i32);
+            let lo = self.main_product[k] - p.band;
+            let hi = self.main_product[k] + p.band;
+            self.taste[k] = (self.taste[k] + step as i64).clamp(lo, hi);
+        }
+        for c in 0..circles {
+            let k = c / 8;
+            let skill = self.skill[self.dri(c as u32, w) as usize];
+            let err = (p.misjudge * (1400 - skill).max(0) / 700) as i32;
+            let seen = self.taste[k]
+                + Rng::keyed(self.seed, w, c as u32, purpose::PERCEIVE).between(-err, err) as i64;
+            let reach = p.nudge * skill / 1000;
+            let gap = seen - self.variant[c];
+            let mv = gap.clamp(-reach, reach);
+            let lo = self.main_product[k] - p.band;
+            let hi = self.main_product[k] + p.band;
+            self.variant[c] = (self.variant[c] + mv).clamp(lo, hi);
+        }
+
+        // 10. Next week's price.
+        for c in 0..circles {
+            let st = self.sell_through(c as u32);
+            let skill = self.skill[self.dri(c as u32, w) as usize];
+            let mut next = price_step(self.price[c], st, &p);
+            let s = slip_size(skill, &p) as i32;
+            let slip = Rng::keyed(self.seed, w, c as u32, purpose::SLIP).between(-s, s) as i64;
+            next += next * slip / 1000;
+            next = next.clamp(self.cost[c], p.price_max);
+            if next != self.price[c] {
+                t.prices_changed += 1;
+            }
+            self.price[c] = next;
+        }
+
+        // Records.
+        let wealth: Vec<i64> = (0..circles as u32).map(|c| self.wealth_of(c)).collect();
+        self.wealth.push(wealth.iter().map(|&v| v as i32).collect());
+        self.prices.push(self.price.iter().map(|&v| v as i32).collect());
+        if self.record {
+            self.revenue
+                .push(self.revenue_week.iter().map(|&v| v as i32).collect());
+            self.profit.push(
+                (0..circles)
+                    .map(|c| (self.revenue_week[c] - self.spent_week[c] - produced_cost[c]) as i32)
+                    .collect(),
+            );
+            self.person_savings
+                .push_back(self.savings.iter().map(|&v| v as i32).collect());
+            if self.person_savings.len() > PERSON_WEEKS {
+                self.person_savings.pop_front();
+            }
+            self.txs.push_back(txs);
+            if self.txs.len() > TX_WEEKS {
+                self.txs.pop_front();
+            }
+        }
+        self.totals.push(t);
+        self.week += 1;
+    }
+
+    fn required_purchase(
+        &mut self,
+        w: u32,
+        buyer: u32,
+        seller: u32,
+        txs: &mut Vec<Tx>,
+        t: &mut Totals,
+    ) -> Commitment {
+        let p = &self.params;
+        let (b, s) = (buyer as usize, seller as usize);
+        let price = self.reference[s / 8];
+        let units = p.required_units.min(self.own[s]);
+        let amount = units * price;
+        let status = if self.cash[b] < amount {
+            Status::Violated
+        } else if units < p.required_units {
+            Status::Short
+        } else {
+            Status::Discharged
+        };
+        match status {
+            Status::Violated => t.violated += 1,
+            Status::Short => t.short += 1,
+            _ => t.discharged += 1,
+        }
+        if status != Status::Violated && units > 0 {
+            self.cash[b] -= amount;
+            self.cash[s] += amount;
+            self.own[s] -= units;
+            add_lot(&mut self.lots[b], seller, units);
+            self.revenue_week[s] += amount;
+            self.spent_week[b] += amount;
+            t.required_money += amount;
+            self.flows.push(Flow {
+                buyer,
+                seller,
+                amount,
+                required: true,
+            });
+        }
+        txs.push(Tx {
+            week: w,
+            kind: Kind::Required,
+            from: buyer,
+            to: seller,
+            units: if status == Status::Violated { 0 } else { units },
+            amount: if status == Status::Violated { 0 } else { amount },
+            source: seller,
+            status,
+        });
+        Commitment {
+            week: w,
+            buyer,
+            seller,
+            units: p.required_units,
+            price,
+            status,
+        }
+    }
+
+    /// The expected margin on a unit of `from`'s product resold by `circle`:
+    /// what it should fetch (the circle's price, scaled by its last
+    /// sell-through and by how much more or less the customers like the
+    /// other product) less what it costs.
+    pub fn resale_margin(&self, circle: u32, from: u32) -> i64 {
+        let k = circle as usize / 8;
+        let mine = self.appeal_in_cube(circle, k).max(1);
+        let theirs = self.appeal_in_cube(from, k);
+        self.price[circle as usize] * self.sell_through(circle) / 1000 * theirs / mine
+            - self.price[from as usize]
+    }
+
+    fn optional_purchases(&mut self, w: u32, circle: u32, txs: &mut Vec<Tx>, t: &mut Totals) {
+        let p = self.params.clone();
+        let c = circle as usize;
+        let mut budget = self.cash[c] * p.optional_share / 1000;
+        let mut options: Vec<(i64, u32)> = self
+            .partners(circle)
+            .into_iter()
+            .map(|n| (self.resale_margin(circle, n), n))
+            .filter(|(m, _)| *m > 0)
+            .collect();
+        options.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+        for (_, n) in options {
+            let s = n as usize;
+            let units = p.optional_units.min(self.own[s]).min(budget / self.price[s]);
+            if units <= 0 {
+                continue;
+            }
+            let amount = units * self.price[s];
+            budget -= amount;
+            self.cash[c] -= amount;
+            self.cash[s] += amount;
+            self.own[s] -= units;
+            add_lot(&mut self.lots[c], n, units);
+            self.revenue_week[s] += amount;
+            self.spent_week[c] += amount;
+            t.optional_money += amount;
+            t.optional_count += 1;
+            self.flows.push(Flow {
+                buyer: circle,
+                seller: n,
+                amount,
+                required: false,
+            });
+            txs.push(Tx {
+                week: w,
+                kind: Kind::Optional,
+                from: circle,
+                to: n,
+                units,
+                amount,
+                source: n,
+                status: Status::Plain,
+            });
+        }
+    }
+
+    /// Visibility, permille: more for each distinct product resold, up to a
+    /// limit (CC-6).
+    pub fn visibility_now(&self, circle: u32) -> i64 {
+        let p = &self.params;
+        let sources = self.lots[circle as usize].iter().filter(|l| l.units > 0).count() as i64;
+        1000 + p.visibility_step * sources.min(p.visibility_sources)
+    }
+
+    fn outside_market(&mut self, w: u32, cube: usize, txs: &mut Vec<Tx>, t: &mut Totals) {
+        let p = self.params.clone();
+        // (seller, source, units, lot index or none for own stock)
+        let mut offers: Vec<(usize, u32, i64, Option<usize>)> = Vec::new();
+        for c in cube * 8..cube * 8 + 8 {
+            self.visibility[c] = self.visibility_now(c as u32);
+            self.offered[c] = self.stock_of(c as u32);
+            self.sold[c] = 0;
+            if self.own[c] > 0 {
+                offers.push((c, c as u32, self.own[c], None));
+            }
+            for (i, lot) in self.lots[c].iter().enumerate() {
+                if lot.units > 0 {
+                    offers.push((c, lot.source, lot.units, Some(i)));
+                }
+            }
+        }
+        let weights: Vec<i64> = offers
+            .iter()
+            .map(|&(c, s, _, _)| self.appeal_in_cube(s, cube) * self.visibility[c] / self.price[c])
+            .collect();
+        let spend = split(p.budget, &weights);
+        for (i, &(c, source, units, lot)) in offers.iter().enumerate() {
+            let take = units.min(spend[i] / self.price[c]);
+            if take <= 0 {
+                continue;
+            }
+            let amount = take * self.price[c];
+            match lot {
+                None => self.own[c] -= take,
+                Some(j) => self.lots[c][j].units -= take,
+            }
+            self.cash[c] += amount;
+            self.money_in += amount;
+            self.sold[c] += take;
+            self.revenue_week[c] += amount;
+            t.outside_in += amount;
+            t.outside_units += take;
+            txs.push(Tx {
+                week: w,
+                kind: Kind::Outside,
+                from: OUTSIDE,
+                to: c as u32,
+                units: take,
+                amount,
+                source,
+                status: Status::Plain,
+            });
+        }
+    }
+
+    /// The founders' share of all wealth at the end of week `week` (1-based
+    /// count of weeks run), permille.
+    pub fn share_of(&self, circle: u32, week: usize) -> i64 {
+        if week == 0 || week > self.wealth.len() {
+            return 0;
+        }
+        let row = &self.wealth[week - 1];
+        let total: i64 = row.iter().map(|&v| v as i64).sum();
+        if total <= 0 {
+            0
+        } else {
+            row[circle as usize] as i64 * 1000 / total
+        }
+    }
+}
+
+/// The circles joined to `circle` by any of `links`.
+pub fn partners_in(links: &[Link], circle: u32) -> Vec<u32> {
+    let mut out: Vec<u32> = links
+        .iter()
+        .filter_map(|l| {
+            if l.a == circle {
+                Some(l.b)
+            } else if l.b == circle {
+                Some(l.a)
+            } else {
+                None
+            }
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn small() -> Params {
+        Params::defaults(Layout { people: 8, cubes: 8 })
+    }
+
+    #[test]
+    fn appeal_is_full_on_the_taste_and_the_floor_beyond_the_radius() {
+        // quality 1000 on the taste: 1000 x (300 + 700) / 1000 = 1000
+        assert_eq!(appeal(1000, 50, 50, 400, 300), 1000);
+        // half the radius away: 300 + 700 x 200 / 400 = 650
+        assert_eq!(appeal(1000, 250, 50, 400, 300), 650);
+        // beyond the radius: the floor, 300
+        assert_eq!(appeal(1000, 900, 50, 400, 300), 300);
+        // quality 1200 at the floor: 1200 x 300 / 1000 = 360
+        assert_eq!(appeal(1200, -900, 50, 400, 300), 360);
+    }
+
+    #[test]
+    fn split_gives_whole_coins_in_proportion_and_adds_up() {
+        // 10 over weights 1 and 2: 3.33 and 6.67, so 3 and 7
+        assert_eq!(split(10, &[1, 2]), vec![3, 7]);
+        // twice the weight, twice the share
+        assert_eq!(split(64_000, &[2, 1, 1]), vec![32_000, 16_000, 16_000]);
+        // 10 over three equal weights: 3, 3, 3 and the leftover coin to the first
+        assert_eq!(split(10, &[5, 5, 5]), vec![4, 3, 3]);
+        assert_eq!(split(10, &[0, 0]), vec![0, 0]);
+    }
+
+    #[test]
+    fn the_lower_median_of_a_hand_made_set() {
+        assert_eq!(lower_median(&[120, 90, 100, 300, 95, 110, 80, 105]), 100);
+        assert_eq!(lower_median(&[3, 1, 2]), 2);
+    }
+
+    #[test]
+    fn price_steps_up_down_or_holds_by_sell_through() {
+        let p = small();
+        // 95% sold: 100 + 5% = 105
+        assert_eq!(price_step(100, 950, &p), 105);
+        // 40% sold: 100 - 5% = 95
+        assert_eq!(price_step(100, 400, &p), 95);
+        // 70% sold: held
+        assert_eq!(price_step(100, 700, &p), 100);
+        // a step is at least a coin: 10 x 5% = 0.5, so 11
+        assert_eq!(price_step(10, 1000, &p), 11);
+    }
+
+    #[test]
+    fn a_skilled_dri_slips_less() {
+        let p = small();
+        // skill 600: 30 x 800 / 800 = 30 permille; skill 1000: 30 x 400 / 800 = 15
+        assert_eq!(slip_size(600, &p), 30);
+        assert_eq!(slip_size(1000, &p), 15);
+        assert_eq!(slip_size(1500, &p), 0);
+    }
+
+    #[test]
+    fn a_buyer_short_of_cash_violates_and_nothing_moves() {
+        let mut w = World::new(small(), 1, true);
+        w.links = w.layout().links(0);
+        w.own[1] = 50;
+        w.reference[0] = 100;
+        // 10 units at 100 = 1,000; the buyer has 999
+        w.cash[0] = 999;
+        let before = (w.cash[0], w.cash[1], w.own[1]);
+        let mut txs = Vec::new();
+        let mut t = Totals::default();
+        let c = w.required_purchase(0, 0, 1, &mut txs, &mut t);
+        assert_eq!(c.status, Status::Violated);
+        assert_eq!((w.cash[0], w.cash[1], w.own[1]), before);
+        assert_eq!(t.violated, 1);
+        // with 1,000 it is discharged: 1,000 moves, 10 units become a lot
+        w.cash[0] = 1000;
+        let c = w.required_purchase(0, 0, 1, &mut txs, &mut t);
+        assert_eq!(c.status, Status::Discharged);
+        assert_eq!((w.cash[0], w.cash[1] - before.1, w.own[1]), (0, 1000, 40));
+        assert_eq!(w.lots[0], vec![Lot { source: 1, units: 10 }]);
+    }
+
+    #[test]
+    fn a_seller_short_of_stock_sells_what_it_has() {
+        let mut w = World::new(small(), 1, true);
+        w.own[1] = 4;
+        w.reference[0] = 100;
+        let mut t = Totals::default();
+        let c = w.required_purchase(0, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!(c.status, Status::Short);
+        assert_eq!(w.own[1], 0);
+        assert_eq!(w.cash[1], 8_000 + 400);
+    }
+
+    #[test]
+    fn a_week_makes_one_commitment_per_key_and_1688_in_all() {
+        let mut w = World::new(small(), 3, true);
+        w.step();
+        assert_eq!(w.commitments.len(), 1688);
+        let mut keys: Vec<(u32, u32, u32)> = w
+            .commitments
+            .iter()
+            .map(|c| (c.week, c.buyer, c.seller))
+            .collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), 1688);
+    }
+
+    #[test]
+    fn the_outside_budget_is_never_overspent() {
+        let mut w = World::new(small(), 4, true);
+        for _ in 0..30 {
+            w.step();
+            let t = w.totals.last().unwrap();
+            assert!(t.outside_in <= 64_000 * 64, "{}", t.outside_in);
+            assert!(t.outside_in > 0);
+        }
+    }
+
+    #[test]
+    fn with_ample_stock_a_cube_spends_its_budget_and_no_more() {
+        let mut w = World::new(small(), 4, true);
+        for c in 0..8 {
+            w.own[c] = 10_000;
+        }
+        let mut txs = Vec::new();
+        let mut t = Totals::default();
+        w.outside_market(0, 0, &mut txs, &mut t);
+        let spent: i64 = txs.iter().map(|x| x.amount).sum();
+        // each of the 8 offers loses less than one price (100) to rounding
+        assert!(spent <= 64_000 && spent > 64_000 - 8 * 100, "{spent}");
+        assert_eq!(spent, t.outside_in);
+        assert_eq!(w.money_in, spent);
+    }
+
+    #[test]
+    fn the_ledger_identity_holds_every_week() {
+        let mut w = World::new(small(), 5, true);
+        assert!(w.ledger_holds());
+        for _ in 0..104 {
+            w.step();
+            assert!(w.ledger_holds(), "week {}", w.week);
+        }
+    }
+
+    #[test]
+    fn pay_and_spoilage_worked_by_hand_for_one_circle() {
+        let mut p = small();
+        p.output = 0;
+        let mut w = World::new(p, 6, false);
+        // share_up(1000, 100) = 100 units spoil; share_up(9, 100) = 1
+        assert_eq!(share_up(1000, 100), 100);
+        assert_eq!(share_up(9, 100), 1);
+        assert_eq!(share_up(0, 100), 0);
+        // pay: a tenth of 20,000 = 2,000 over 8 people = 250 each
+        w.cash = vec![0; 512];
+        w.cash[0] = 20_000;
+        w.step();
+        assert_eq!(w.paid_last[0], 250);
+        // each then consumes a tenth of 250, rounded up: 25
+        assert_eq!(w.savings[0], 225);
+    }
+
+    #[test]
+    fn reselling_raises_visibility() {
+        let mut w = World::new(small(), 7, true);
+        assert_eq!(w.visibility_now(0), 1000);
+        add_lot(&mut w.lots[0], 1, 5);
+        assert_eq!(w.visibility_now(0), 1150);
+        add_lot(&mut w.lots[0], 2, 5);
+        add_lot(&mut w.lots[0], 3, 5);
+        add_lot(&mut w.lots[0], 4, 5);
+        // four sources, counted up to three: 1000 + 3 x 150
+        assert_eq!(w.visibility_now(0), 1450);
+    }
+
+    #[test]
+    fn no_optional_purchase_without_a_positive_margin() {
+        let mut w = World::new(small(), 8, true);
+        w.links = w.layout().links(0);
+        // before any market, sell-through is 0, so every margin is below 0
+        for n in w.partners(0) {
+            assert!(w.resale_margin(0, n) <= 0);
+        }
+        let mut t = Totals::default();
+        w.own = vec![50; 512];
+        w.optional_purchases(0, 0, &mut Vec::new(), &mut t);
+        assert_eq!(t.optional_count, 0);
+    }
+
+    #[test]
+    fn founders_have_raised_skill_and_the_control_does_not() {
+        let mut p = small();
+        p.founders = 9;
+        let with = World::new(p.clone(), 11, false);
+        p.founders_strength = 0;
+        let without = World::new(p, 11, false);
+        // the same seed: each founder's skill is the control's x 1.4, everyone else's equal
+        for person in 0..4096 {
+            if person / 8 == 9 {
+                assert_eq!(with.skill[person], without.skill[person] * 1400 / 1000);
+            } else {
+                assert_eq!(with.skill[person], without.skill[person]);
+            }
+        }
+    }
+
+    #[test]
+    fn the_list_of_movements_holds_no_fee_or_commission() {
+        let keys: Vec<&str> = Kind::ALL.iter().map(|k| k.key()).collect();
+        assert_eq!(
+            keys,
+            [
+                "required",
+                "optional",
+                "outside",
+                "production",
+                "pay",
+                "consumption"
+            ]
+        );
+    }
+}

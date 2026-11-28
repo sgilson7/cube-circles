@@ -1,18 +1,24 @@
-//! tool_shim: forwards strings between the page and `tool_core::api`.
+//! tool_shim: holds one session of the core and forwards the page's calls.
 //!
-//! Builder requirement: the shim decides nothing. Each function is one call
+//! Builder requirement: the shim decides nothing. Each method is one call
 //! into the core. `crates/core/tests/boundary.rs` fails if a branch, a loop or
 //! the `?` operator appears here; if a feature seems to need one, the rule
 //! belongs in the core.
 
 use wasm_bindgen::prelude::*;
 
+/// One running world and its two comparison runs (`tool_core::api::Session`).
 #[wasm_bindgen]
-pub fn start(strings_json: &str, glossary_md: &str) -> String {
-    tool_core::api::start(strings_json, glossary_md)
-}
+pub struct Sim(tool_core::api::Session);
 
 #[wasm_bindgen]
-pub fn act(state_json: &str, glossary_md: &str, name: &str, value: &str) -> String {
-    tool_core::api::act(state_json, glossary_md, name, value)
+impl Sim {
+    #[wasm_bindgen(constructor)]
+    pub fn new(strings_json: &str, ui_json: &str, glossary_md: &str) -> Sim {
+        Sim(tool_core::api::Session::open(strings_json, ui_json, glossary_md))
+    }
+
+    pub fn act(&mut self, name: &str, value: &str) -> String {
+        self.0.act(name, value)
+    }
 }

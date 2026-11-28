@@ -15,6 +15,20 @@ One row per assumption, surprise or open item. **Kind** is *divergence* (what wa
 | R1.5 | divergence | The review's §1.7 suggests checkpoints in IndexedDB for a run that lasts weeks. | Builder's default build keeps no browser storage (D17). | No storage: a run is rebuilt from its seed and week. CC-Q4 lets the person choose a shared or persistent world instead. | | open |
 | R1.6 | finding | The chat's last line could be read whole. | Its end is hidden behind the app's name labels; "[get visibility alongside it]" is a reading in `refs/BRIEF.md`. | The visibility rule (CC-6) rests on that reading and is flagged as the rule most open to correction. | journal CC-6 | open |
 | R1.7 | finding | The journal stays on disk; BRIEF.md grants only the GitHub repository and Pages. | The person asked in the session for the journal as an artifact. | Published privately at https://claude.ai/artifact/6eWz6wS6uhBnDnRRCJ46qp with the `db` capability, so the answer chips save there; `../cube-circles-journal/draw/publish_copy.py` makes the copy. Republish after every entry. | journal README | done |
+| R2.1 | divergence | The browser check fails on any worker (`tests/browser/check.py`), and the template has no worker. | The person asked for the simulation to run in a web worker (T1's prompt, "How it's built"). | The check now requires exactly one same-origin worker, `worker.js`, and still fails on any other worker or a service worker. Changing the check is a proposal for Builder too: a kit for a module worker would carry this. | `tests/browser/check.py` | person |
+| R2.2 | finding | WebKit's console error "Refused to apply a stylesheet" came from the page. | Playwright injects a style element to hide the caret when it takes a screenshot, and the page's CSP blocks it: one error per screenshot, none without. | Screenshots for the journal pass `caret="initial"`; the browser check takes none. | | done |
+| R2.3 | divergence | DESIGN.md left the starting cash open; 20,000 coins a circle was tried first. | The economy settles near 7,000 a circle; starting at 20,000 made every wealth chart open with a crash that the rules do not cause. | Start at 8,000 (`Params::defaults`). The long run is unchanged (probe, seeds 1 and 2). | `crates/core/src/econ.rs` | done |
+| R2.4 | divergence | PLAN row 9 promised a zero-intelligence setting for DRIs inside the economy. | The results table needs a random baseline, and the closed random-exchange run (row 14) gives the one the review names. | Built the closed run only (`stats::zero_intelligence`, tested in [0.4, 0.6]). A zero-intelligence DRI setting is left for a later round. | | open |
+| R2.5 | divergence | People in a circle would differ in what they hold. | DESIGN.md splits pay equally, so every member of a circle has the same savings; people differ in skill and in their turn as DRI. | Kept as designed. Ranking people ties within a circle. Pay by skill or by turn as DRI would be a rule change for the person. | | open |
+| R2.6 | finding | Required purchases would mostly be discharged. | In the long run about 40% are violated each week (seed 1: 653 of 1,688 at week 520): circles short of cash after paying for materials cannot pay. It is the model's main way for a poor circle to stay poor. | Shown on the map, the circle panel and the results table. Whether a violation should carry a sanction is idea 4, a later round. | | open |
+| R2.7 | finding | The brief's two claims, measured on the default world (seed "cube", week 120). | Founders with 40% more skill hold about three times the share the same circle holds without them (1.0% against 0.3%; an average circle holds 0.2%). With required purchases the observer places about 45% of optional resale money right; without them, nearly all of it. | Both are measured against controls on the page (Founders and Observer tabs). Both depend on the defaults; the page lets the person change the founders' strength and place. | rule 28 | open |
+| R2.8 | divergence | DESIGN.md drew cubes in isometric view. | In isometric view the corner (0,0,0) and the corner (1,1,1) land on the same point, so two rings overlapped. | A cabinet view: depth runs up and to the right (`view::iso`, tested: no two corners together). | `crates/core/src/view.rs` | done |
+| R2.9 | divergence | A run could go on for ever. | Each week keeps a row of wealth and prices for every circle in three runs. | A run stops at week 1,040 (twenty years), set in `data/ui.json`; transactions are kept for 26 weeks and people's savings for 52. | `data/ui.json` | done |
+| R2.10 | divergence | Opening a ledger would rescore the observer's past. | Scores are kept week by week; only the current week is read again when a ledger opens or closes. | A ledger counts from the week it is opened. | | done |
+| R2.11 | divergence | Clippy's range-loop lint would pass on the economy's arrays. | The world is a structure of arrays indexed together by circle, person or cube. | `#![allow(clippy::needless_range_loop)]` in `econ.rs` alone, with the reason in its header. | | done |
+| R2.12 | finding | Charts would start at zero. | Wealth and shares move by a few percent once the economy settles, and a zero baseline flattens them. | Charts span the data's own range, padded by a tenth; percentage charts are kept within 0 to 100%. A small move can look large. | | open |
+| R2.13 | divergence | Seeds would be numbers. | Friends will type words. | A seed is up to 24 letters, digits or dashes; a number is used as itself and a word is hashed (FNV-1a), so `?seed=pizza` is a world. | `crates/core/src/api.rs` | done |
+| R2.14 | finding | Spoilage is what bounds the stock of goods (PLAN row 8, DESIGN.md Bounds). | With spoilage off, and even with prices unable to fall, no circle held more than about 130 units in a decade against a bound of 2,160: required purchases take stock away every week and production is limited by cash. The decade bound test could not be broken by turning spoilage off. | The test's break in `tests/breaks.json` is production unlimited by cash, which it catches. Spoilage stays as a rule (it ages resale stock), but it is not what keeps the economy bounded. | `tests/breaks.json` | done |
 
 ## Strings written by the agent
 
@@ -22,3 +36,281 @@ Each reader-visible string the agent wrote, with its key, for the person to read
 
 | Key | String |
 | --- | --- |
+| `title` | Cube Circles |
+| `intro` | Cube Circles is a simulated economy built from a friend's group-chat idea. Small circles of people make a product and sell it. Every circle sits at a corner of a cube, every cube on a ring, and eight rings at the corners of the cube of rings. Each week every circle must buy from the circles it is linked to, may buy more to resell, and sells to outside customers, who are where the money comes from. |
+| `about.how` | Press Play and watch the weeks go by, or Pause and look around. Click any ring, cube, circle or person on the map to look closer. The tabs show the rankings, every transaction of the last half year, the founders' bet, the outside observer's game and how the run compares with what economists find in real economies. |
+| `about.credit` | The idea is a friend's group-chat idea. Everything here is a simulation: the circles, people, products and customers are made up, and nothing here is advice about real money. |
+| `about.share` | A world comes from its seed. The address bar holds the seed, so sending the address shows your friends the same world, week by week. |
+| `about.size` | This world has {people} people in a circle and {cubes} cubes on a ring: {circles} circles and {persons} people. Changing a size starts a new world on the same seed and runs it to the same week. The first row of buttons sets people in a circle, the second cubes on a ring. |
+| `panel.about` | About |
+| `panel.rules` | One week, in order |
+| `panel.size` | World size |
+| `rule.1` | Turns move on. Each circle's DRI is the next member; each cube's contact circle and each ring's contact cube move on by one. |
+| `rule.2` | Circles make their product, up to what their cash pays for. Skilled circles make it cheaper. |
+| `rule.3` | Each cube's reference price is set: the middle of its circles' prices. |
+| `rule.4` | Required purchases: across every link, each circle buys a set amount from the other at the seller's cube's reference price. A circle that cannot pay breaks the commitment; a seller with too little stock sells what it has. |
+| `rule.5` | Optional resale: each DRI buys more from a linked circle when reselling it should pay. |
+| `rule.6` | Outside customers spend each cube's weekly budget, more on products close to their taste, on circles that resell more products, and on lower prices. |
+| `rule.7` | A share of unsold goods spoils. |
+| `rule.8` | Each circle pays its members a share of its cash; people spend a share of their savings. |
+| `rule.9` | The customers' taste drifts, each DRI moves the product towards the taste as they see it, and sets next week's price from how much sold. |
+| `week.none` | Before the first week |
+| `week.label` | Week {n} · year {year}, week {week} |
+| `status.playing` | Playing, {n} weeks a second |
+| `status.paused` | Paused |
+| `control.play` | Play |
+| `control.pause` | Pause |
+| `control.step` | Step a week |
+| `control.speed` | {n} a second |
+| `control.newseed` | New world |
+| `field.jump` | Go to week |
+| `field.jump.go` | Go |
+| `field.seed` | Seed |
+| `field.seed.go` | Start this world |
+| `msg.end` | This run has reached its last week. Start a new world or go back to an earlier week. |
+| `msg.ledgers.full` | The observer has opened as many ledgers as it may. Close one first. |
+| `msg.size` | A size must be between three and twelve. |
+| `tab.look` | Map |
+| `tab.rank` | Rankings |
+| `tab.tx` | Transactions |
+| `tab.founders` | Founders |
+| `tab.observer` | Observer |
+| `tab.results` | Results |
+| `tab.about` | About |
+| `name.world` | Cube of rings |
+| `name.ring` | Ring {ring} |
+| `name.cube` | Cube {ring}-{cube} |
+| `name.circle` | Circle {ring}-{cube}-{corner} |
+| `name.person` | Person {ring}-{cube}-{corner}-{member} |
+| `name.members` | Members of {circle} |
+| `name.outside` | Outside customers |
+| `name.suppliers` | Materials |
+| `name.spending` | Spending |
+| `name.founders` | {name} (founders) |
+| `tier.1` | Top fifth |
+| `tier.2` | Second fifth |
+| `tier.3` | Middle fifth |
+| `tier.4` | Fourth fifth |
+| `tier.5` | Bottom fifth |
+| `tier.short` | T{n} |
+| `map.world` | The cube of rings. Each ring is a large disc at a corner, its cubes the small dots round it. The number in a dot is its tier, from one (richest fifth) to five. Ringed dots are this week's contact cubes. Lines are the edges of the cube of rings. |
+| `map.ring` | {ring}: its cubes, each a small cube of circles. Thick lines are this week's ring links between contact circles. |
+| `map.cube` | {cube}: eight circles at its corners. Numbers on edges are the money that crossed the edge this week, both ways together. |
+| `map.circle` | {circle}: its members round the circle. The square is this week's DRI. |
+| `map.person` | {person}: savings over the weeks kept for each person. |
+| `map.contactcube` | contact cube |
+| `map.toplink` | links to other rings |
+| `map.dri` | DRI |
+| `map.member` | Member {n} |
+| `map.price` | price {n} |
+| `map.stock` | stock {n} |
+| `tip.toplink` | An edge of the cube of rings: the two rings' contact circles buy from each other this week. |
+| `tip.ringlink` | A ring link: neighbouring cubes' contact circles buy from each other this week. |
+| `tip.edge` | {a} paid {b} {ab}; {b} paid {a} {ba} this week. |
+| `guide.world` | Each ring, cube and circle carries its tier: one for the richest fifth of its level, five for the poorest. Click a ring, a cube's dot or a row of the table to look closer. |
+| `panel.week` | This week |
+| `kv.money` | Money held by everyone |
+| `kv.gini` | Gini |
+| `kv.outside` | Paid by outside customers |
+| `kv.production` | Spent on materials |
+| `kv.consumption` | Spent by people |
+| `kv.required` | Required purchases |
+| `kv.required.value` | {done} discharged, {short} short, {violated} violated |
+| `kv.optional` | Optional resale |
+| `kv.optional.value` | {n} purchases, {money} coins |
+| `kv.priceschanged` | Circles that changed price |
+| `kv.ledger` | Every coin accounted for |
+| `panel.rings` | Rings by wealth |
+| `panel.cubes` | Cubes by wealth |
+| `panel.circles` | Circles by wealth |
+| `panel.wealthchart` | Wealth over time |
+| `chart.wealth` | Wealth |
+| `chart.week` | week {n} |
+| `chart.thisrun` | This run |
+| `chart.control` | Same seed, no founders |
+| `chart.average` | An average circle |
+| `chart.savings` | Savings |
+| `kv.tier` | Tier |
+| `kv.rank` | Rank by wealth |
+| `kv.rank.value` | {n} of {of} |
+| `kv.wealth` | Wealth |
+| `kv.revenue4` | Revenue, last four weeks |
+| `kv.profit4` | Profit, last four weeks |
+| `kv.growth13` | Growth, last thirteen weeks |
+| `kv.contactcube` | Contact cube |
+| `kv.contactcircle` | Contact circle |
+| `kv.mainproduct` | Main product |
+| `kv.taste` | Customers' taste |
+| `kv.reference` | Reference price |
+| `kv.budget` | Outside customers this week |
+| `kv.budget.value` | {spent} of {budget} spent |
+| `kv.founders` | Founders' circle |
+| `kv.dri` | DRI this week |
+| `kv.cash` | Cash |
+| `kv.savings` | Members' savings |
+| `kv.price` | Price |
+| `kv.cost` | Cost to make a unit |
+| `kv.own` | Own product in stock |
+| `kv.resale` | Resale stock |
+| `kv.resale.value` | {units} units from {sources} circles |
+| `kv.quality` | Quality |
+| `kv.variant` | Variant |
+| `kv.variant.value` | {v}, {d} from the customers' taste |
+| `kv.appeal` | Appeal to customers |
+| `kv.visibility` | Visibility |
+| `kv.sellthrough` | Sell-through |
+| `kv.revenue1` | Revenue this week |
+| `kv.profit1` | Profit this week |
+| `kv.circle` | Circle |
+| `kv.skill` | Skill |
+| `kv.personsavings` | Savings |
+| `kv.pay` | Pay this week |
+| `kv.nextdri` | Turn as DRI |
+| `kv.founder` | A founder |
+| `dri.next` | in {n} weeks |
+| `dri.next.now` | next week |
+| `yes` | Yes |
+| `no` | No |
+| `none` | None yet |
+| `role.member` | Member |
+| `action.ledger.open` | Open this ledger to the observer |
+| `action.ledger.close` | Close this ledger |
+| `action.ledger.closeone` | Close the ledger of {circle} |
+| `action.founders.here` | Make this the founders' circle |
+| `action.founders.look` | Look at the founders' circle |
+| `action.tx` | Show this circle's transactions |
+| `action.backtocircle` | Back to the circle |
+| `action.observer.pick` | Pick a circle to open |
+| `panel.members` | Members |
+| `panel.commitments` | This week's required purchases |
+| `panel.lots` | Resale stock by source |
+| `note.commitments` | Click a row to look at the other circle. |
+| `col.rank` | Rank |
+| `col.name` | Name |
+| `col.tier` | Tier |
+| `col.wealth` | Wealth |
+| `col.revenue` | Revenue, four weeks |
+| `col.profit` | Profit, four weeks |
+| `col.growth` | Growth, thirteen weeks |
+| `col.role` | Role |
+| `col.skill` | Skill |
+| `col.savings` | Savings |
+| `col.pay` | Pay this week |
+| `col.buyer` | Buyer |
+| `col.seller` | Seller |
+| `col.units` | Units |
+| `col.price` | Price |
+| `col.status` | Status |
+| `col.source` | Made by |
+| `col.week` | Week |
+| `col.kind` | Kind |
+| `col.from` | From |
+| `col.to` | To |
+| `col.amount` | Coins |
+| `col.note` | Note |
+| `col.when` | When |
+| `col.thisrun` | This run |
+| `col.control` | Same seed, no founders |
+| `col.average` | An average circle |
+| `col.ratio` | This run against no founders |
+| `col.run` | Run |
+| `col.thisweek` | All money, this week |
+| `col.year` | All money, last year |
+| `col.optthisweek` | Optional resale, this week |
+| `col.optyear` | Optional resale, last year |
+| `col.estimate` | Observer's estimate |
+| `col.truth` | True flow |
+| `col.error` | Misplaced |
+| `col.measure` | Measure |
+| `col.unrequired` | Same seed, no required purchases |
+| `col.zi` | Random exchange |
+| `col.review` | What studies of real economies find |
+| `status.discharged` | Discharged |
+| `status.short` | Short |
+| `status.violated` | Violated |
+| `status.plain` | Done |
+| `panel.rank` | Rankings |
+| `guide.rank` | Choose what to rank and by what. Click a row to look at it on the map. |
+| `rank.level.rings` | Rings |
+| `rank.level.cubes` | Cubes |
+| `rank.level.circles` | Circles |
+| `rank.level.people` | People |
+| `rank.metric.wealth` | Wealth |
+| `rank.metric.revenue` | Revenue, four weeks |
+| `rank.metric.profit` | Profit, four weeks |
+| `rank.metric.growth` | Growth, thirteen weeks |
+| `rank.person.wealth` | Savings |
+| `rank.person.revenue` | Pay this week |
+| `rank.person.profit` | Savings |
+| `rank.person.growth` | Growth of savings, thirteen weeks |
+| `note.rank.people` | People hold savings, not revenue: revenue ranks them by this week's pay, profit by savings. |
+| `pager.prev` | Previous |
+| `pager.next` | Next |
+| `pager.page` | Page {n} of {of} |
+| `panel.tx` | Transactions |
+| `guide.tx` | Every movement of money in the last half year of the main run, newest first. Choose a kind, this week or the whole half year, and, after picking a place on the map, only that place's transactions. Click a row to look at the circle. |
+| `tx.kind.all` | All kinds |
+| `kind.required` | Required purchase |
+| `kind.optional` | Optional resale |
+| `kind.outside` | Outside sale |
+| `kind.production` | Materials |
+| `kind.pay` | Pay |
+| `kind.consumption` | Spending |
+| `tx.weeks.last` | This week |
+| `tx.weeks.all` | Last half year |
+| `tx.focus.off` | Everywhere |
+| `tx.focus.on` | Only {place} |
+| `tx.product` | made by {circle} |
+| `note.tx` | {n} transactions, {money} coins. |
+| `panel.founders` | The founders' bet |
+| `guide.founders` | The chat's claim is that the founders get rich. Here one circle's members are more skilled than average by the strength below: they make their product cheaper and better and judge prices and taste better. The same seed is run beside it with that circle's members at their ordinary skill, so the difference is the founders' advantage and nothing else. |
+| `guide.founders.move` | To move the founders, look at any circle on the map and choose to make it the founders' circle. Both runs restart from the first week and catch up to this week. |
+| `kv.founderscircle` | Founders' circle |
+| `kv.strength` | Founders' extra skill |
+| `founders.strength` | {n} more skill |
+| `panel.founders.share` | The founders' share of all wealth |
+| `founders.year` | End of year {n} |
+| `founders.now` | Now |
+| `note.founders` | An average circle holds one part in the number of circles. The last column is how many times richer the founders' circle is than the same circle without founders. |
+| `panel.founders.chart` | The founders' share of all wealth, week by week |
+| `panel.observer` | The outside observer |
+| `guide.observer` | The chat's second claim is that required purchases hide the flows of money. The outside observer sees how much each circle paid to other circles and received from them each week, and which circles were linked, but not who paid whom. It guesses each link's flow by sharing each circle's payments among its partners in proportion to what they received. |
+| `guide.observer.score` | Its score is the share of money it placed on the right link: one hundred percent is every coin right. It is scored on all money, and on optional resale alone after taking off what the rules say required purchases should be. The same seed is run without required purchases, and both scores are shown for both runs. |
+| `guide.observer.game` | This is a game about what can be worked out from totals on a network. It is not a model of any real way of hiding money. You may open up to three circles' ledgers to the observer from the map; it then knows their links exactly. |
+| `kv.opened` | Ledgers opened |
+| `panel.observer.scores` | How much the observer placed right |
+| `run.required` | With required purchases |
+| `run.unrequired` | Without required purchases |
+| `note.observer` | Higher is easier to see. If required purchases hide the flows, the first row's optional score is lower than the second row's. |
+| `panel.observer.chart` | Optional resale placed right, week by week |
+| `panel.observer.worst` | This week's worst guesses |
+| `panel.results` | Results |
+| `guide.results` | How this run compares with the patterns economists find in real economies, beside the same seed without founders, the same seed without required purchases, and a random exchange run in which linked circles pool their cash and split it at random each week, with nothing entering or leaving. |
+| `panel.facts` | Measures at this week |
+| `fact.gini` | Gini of circles' wealth |
+| `fact.gini.ref` | Random exchange gives about one half; real wealth is often higher |
+| `fact.top1` | Share of the richest hundredth of circles |
+| `fact.top1.ref` | Wealth piles up at the top in real economies |
+| `fact.top10` | Share of the richest tenth of circles |
+| `fact.top10.ref` | Often around half or more of all wealth |
+| `fact.poorer` | Circles poorer than a year ago |
+| `fact.poorer.ref` | Many are, even in a growing economy |
+| `fact.required` | Required purchases' share of money between circles |
+| `fact.required.ref` | No real comparison: a rule of this game |
+| `fact.violated` | Required purchases violated, last year |
+| `fact.violated.ref` | No real comparison: a rule of this game |
+| `fact.kurtosis` | Fat tails of price changes (excess kurtosis) |
+| `fact.kurtosis.ref` | Above zero: big jumps are more common than a bell curve says |
+| `fact.autocorrelation` | Price changes following the last change (autocorrelation) |
+| `fact.autocorrelation.ref` | Near zero or a little below |
+| `note.facts` | Gini runs from zero (all equal) to one (one circle holds everything). Price measures use the last year of every circle's price. |
+| `panel.health` | Health of the run |
+| `health.ledger` | Every coin accounted for, all three runs |
+| `health.cash` | Largest cash against its bound |
+| `health.savings` | Largest savings against its bound |
+| `health.stock` | Largest stock against its bound |
+| `health.prices` | Price changes in the last quarter |
+| `health.prices.value` | {n} in {weeks} weeks |
+| `health.trade` | Units sold to outside customers this week |
+| `health.of` | {a} of {b} |
+| `note.lots.none` | None held at the end of this week: outside customers bought it or it spoiled. |

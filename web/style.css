@@ -1,11 +1,26 @@
 :root {
   --ink: #1d232a;
   --paper: #ffffff;
+  --panel: #f5f6f8;
+  --line: #c9ced4;
   --muted: #5a646e;
   --accent: #9b1c1c;
+  --focus: #1f5fbf;
+  /* tiers, richest to poorest; each also carries its number as text */
+  --t1: #1a7f5a;
+  --t2: #5fa86b;
+  --t3: #c9b458;
+  --t4: #d98a4e;
+  --t5: #b8504a;
+  --main: #1f5fbf;
+  --control: #9b1c1c;
+  --average: #5a646e;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --ink: #e8eaed; --paper: #15181c; --muted: #a9b1ba; --accent: #f08c8c; }
+  :root {
+    --ink: #e8eaed; --paper: #15181c; --panel: #1e2227; --line: #3a4048; --muted: #a9b1ba;
+    --accent: #f08c8c; --focus: #8ab4f8; --main: #8ab4f8; --control: #f08c8c; --average: #a9b1ba;
+  }
 }
 * { box-sizing: border-box; }
 /* A display rule elsewhere must not show what the page hid. */
@@ -14,11 +29,97 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 1rem/1.5 system-ui, sans-serif;
+  font: 0.95rem/1.45 system-ui, sans-serif;
 }
-main { max-width: 44rem; margin: 0 auto; padding: 2rem 1rem; }
-h1 { font-size: 1.6rem; margin: 0 0 0.5rem; }
-#message:not(:empty) { color: var(--accent); }
-section { margin: 0 0 1rem; }
-button { font: inherit; padding: 0.3rem 0.8rem; margin: 0 0.5rem 0.5rem 0; }
+header {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 1rem 0;
+}
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; }
+.top p { margin: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+h1 { font-size: 1.35rem; margin: 0; }
+h2 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; margin: 0.35rem 0; align-items: center; }
+#fields form { display: flex; gap: 0.3rem; align-items: center; margin-right: 0.8rem; }
+#fields input { font: inherit; width: 8rem; padding: 0.2rem 0.4rem; border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+button {
+  font: inherit; padding: 0.2rem 0.65rem; cursor: pointer;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 4px;
+}
+button.current { border-color: var(--ink); font-weight: 600; }
+button:focus-visible, .act:focus-visible, input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.2rem; margin-top: 0.3rem; }
+.tabs button { border-radius: 4px 4px 0 0; border-bottom: none; }
+.tabs button.current { background: var(--paper); text-decoration: underline; text-underline-offset: 0.25em; }
+main { max-width: 84rem; margin: 0 auto; padding: 0.6rem 1rem 3rem; }
+#message:not(:empty) { color: var(--accent); font-weight: 600; }
+.crumbs { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.crumbs button::after { content: " ›"; color: var(--muted); }
+.crumbs button.current::after { content: ""; }
+#map figure { margin: 0.4rem 0; }
+#map svg { width: 100%; max-height: 70vh; display: block; }
+figure { margin: 0.5rem 0; }
+figcaption { color: var(--muted); font-size: 0.85rem; }
+#panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 0.8rem; align-items: start; }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.7rem 0.8rem; min-width: 0; }
+section p { margin: 0 0 0.5rem; }
+section svg { width: 100%; display: block; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.3rem 0 0.6rem; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.8rem; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+.table { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.2rem 0.4rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-weight: 600; font-size: 0.85rem; color: var(--muted); }
+tr.act { cursor: pointer; }
+tr.act:hover { background: var(--paper); }
+tr.bad td { color: var(--accent); }
+tr.now td { font-weight: 600; }
+.pager { display: flex; gap: 0.3rem; margin-top: 0.4rem; align-items: center; }
 [data-term] { text-decoration: underline dotted; cursor: help; }
+
+/* the map: tiers carry a number as well as a colour */
+svg .link { stroke: var(--line); stroke-width: 2; }
+svg .link.top { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 10 6; }
+svg .link.ring { stroke: var(--ink); stroke-width: 3; }
+svg .link.cube.wide { stroke-width: 4; }
+svg .spoke { stroke: var(--line); stroke-width: 2; }
+svg .node, svg .hub { stroke: var(--ink); stroke-width: 1.5; }
+svg .node.contact { stroke-width: 4; }
+svg .node.dri { stroke-width: 4; }
+svg .contact-ring { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 4 3; }
+svg .ring-glyph, svg .cube-glyph { fill-opacity: 0.15; stroke: var(--line); stroke-width: 2; }
+svg .t1 { fill: var(--t1); }
+svg .t2 { fill: var(--t2); }
+svg .t3 { fill: var(--t3); }
+svg .t4 { fill: var(--t4); }
+svg .t5 { fill: var(--t5); }
+svg text { fill: var(--ink); font: 13px system-ui, sans-serif; text-anchor: middle; pointer-events: none; }
+svg text.act { pointer-events: auto; text-decoration: underline; }
+svg .node-text { font-weight: 700; fill: #111; }
+svg .node-text.small { font-size: 10px; }
+svg .place-label.small, svg .edge-label { font-size: 11px; fill: var(--muted); }
+svg .stub-label { text-anchor: start; }
+svg .stub-label.end, svg .end { text-anchor: end; }
+svg .stub-label.mid { text-anchor: middle; }
+svg .hub-text { font-weight: 600; fill: #111; }
+svg .act { cursor: pointer; }
+svg .act:hover { stroke-width: 4; }
+svg .axis { stroke: var(--muted); stroke-width: 1; }
+svg .axis-label, svg .legend { font-size: 13px; fill: var(--muted); }
+svg .axis-label { text-anchor: start; }
+svg .legend { text-anchor: start; }
+svg .series { fill: none; stroke-width: 2.5; }
+svg .s-main { stroke: var(--main); }
+svg .s-control { stroke: var(--control); stroke-dasharray: 8 5; }
+svg .s-average { stroke: var(--average); stroke-dasharray: 2 4; }
+svg .axis-label.end { text-anchor: end; }
+section.wide { grid-column: 1 / -1; }
+section.wide svg { max-width: 48rem; }
+svg .edge-label, svg .place-label, svg .stub-label { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+#facts td:first-child { white-space: normal; min-width: 10rem; }
+svg .place-label.start { text-anchor: start; }
+svg .place-label.end { text-anchor: end; }

@@ -2,44 +2,68 @@
 
 Stage 9, written by the agent. `C5 Consolidate in your own words`. A fresh session starts from this file, not from memory.
 
-Commit: (none yet)
+Commit: see `git log -1`; the deployed commit is in `dist/build.txt` and the journal's Live now page.
 
 ## What this is
 
-Five sentences at most: what the tool does, for whom, and where it lives.
+Cube Circles is a simulated economy built from a friend's group-chat idea: 512 circles of 8 people at the corners of 64 cubes on 8 rings, at the corners of a cube of rings. Each week circles make a product, make required purchases from linked circles, resell optionally and sell to outside customers. The page lets friends watch a seed play, pause, zoom from the cube of rings down to one person, read every transaction of the last half year, rank rings, cubes, circles and people, and see the two claims of the chat measured: the founders' bet against a control without founders, and the outside observer with required purchases on against off. It is published on GitHub Pages from `sgilson7/cube-circles`.
 
 ## Rules that hold it up
 
-The rules that break silently if a later change ignores them, and the test that guards each.
+- Every rule is in `crates/core`; the shim (`Sim`) and the page only forward and draw (`boundary.rs`).
+- Chance is keyed (`Rng::keyed(seed, week, entity, purpose)`), so the three runs on one seed draw alike: `the_three_runs_differ_only_where_their_rules_do`, `the_same_seed_gives_the_same_decade_and_another_seed_does_not`.
+- Whole-coin money with the ledger identity every week: `the_ledger_identity_holds_every_week`, and on the Results tab for all three runs.
+- Decade health: `crates/core/tests/decade.rs` (bounds, no runaway, no freeze, replay), each broken in `tests/breaks.json`.
+- Every reader string is in `data/strings.json`; `crates/core/tests/views.rs` draws every screen and fails on a missing key or unfilled placeholder.
+- The browser check allows exactly one same-origin worker, `worker.js` (R2.1).
 
 ## Shape of the code
 
-Where each kind of thing lives, in a short table.
+| Where | What |
+| --- | --- |
+| `crates/core/src/layout.rs` | circle numbering, cube edges, rotation, the week's links |
+| `crates/core/src/econ.rs` | `Params`, `World::step` (the week, steps 1 to 10), bounds |
+| `crates/core/src/observer.rs` | the observer's rebuild and scores |
+| `crates/core/src/stats.rs` | Gini, shares, kurtosis, autocorrelation, the random-exchange run |
+| `crates/core/src/api.rs` | `Session`: three runs, the observer series, every `act` name |
+| `crates/core/src/view.rs` | the `Ui`: controls, tabs, map draw lists, panels, charts |
+| `crates/shim/src/lib.rs` | `Sim { new, act }` |
+| `web/worker.js`, `web/app.js` | the play loop in the worker; the page draws the `Ui` |
+| `data/strings.json`, `data/ui.json` | words; sizes, speeds, rows a page, last week |
 
 ## Commands
 
-Build, test, check, publish, and the probes, with what each prints when it passes.
+- `cargo test` (all green), `./scripts/quick-check.sh` while iterating, `./scripts/check.sh` before a publish (`BUILDER CHECK PASSED`).
+- `python3 scripts/break_tests.py`: `45 of 45 breaks caught`.
+- `cargo test -p tool_core --release --test probe -- --ignored --nocapture`: a decade's numbers for two seeds, for tuning.
+- `./scripts/publish.sh`, then `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles python3 tests/browser/check.py`.
 
 ## What will bite within the hour
 
-What a new session gets wrong first.
+- `breaks.json` finds exact text: `cargo fmt` or a rename can rot a row; `break_tests.py` says which.
+- Playwright's screenshots trip the page's CSP (R2.2); the browser check takes none. `page.wait_for_function` is blocked by the CSP too: wait on `body[data-week=...]`.
+- The worker URL carries `app.js`'s `?v=` stamp so a deploy is not served stale.
+- The run stops at week 1,040 (`data/ui.json`); history arrays grow with the week.
 
 ## The journal
 
-Where the design journal is, its link if it is published, and its newest entry.
+`../cube-circles-journal/`, published privately at https://claude.ai/artifact/6eWz6wS6uhBnDnRRCJ46qp. Newest entry: the *live* entry for this deploy.
 
 ## Open for the person
 
-Every `SECOND-ORDER.md` row with status *person*, by number, with what the person has to decide or supply. `scripts/notebook_check.py` fails while one is missing.
+- R2.1: the browser check now allows one worker. Decide whether to keep that change here and whether Builder should carry a worker kit.
+- Rule choices left open for you: pay split equally (R2.5), violations carry no sanction (R2.6), no zero-intelligence DRI yet (R2.4).
 
 ## Mistakes so far
 
-By system, from `SECOND-ORDER.md`, with the rule each one produced.
+- Drawing: an isometric view put two cube corners on one point (R2.8); now a cabinet view with a test.
+- Tests: a bound test that a spoilage break could not fail (R2.14); the break is now unlimited production, and the finding is recorded.
+- Tuning: a starting cash that made every chart open with a crash (R2.3).
 
 ## What passed
 
-The last lines of `./scripts/check.sh` and `./scripts/count-tests.sh`, with the date and commit.
+See `MEASUREMENTS.md` for the full check, the test count and the breaks, with the date.
 
 ## The next action
 
-One action.
+Read the Founders and Observer tabs with a few seeds and decide whether the defaults (founders +40% skill, 10 units a required purchase) are the world you want your friends to see.
