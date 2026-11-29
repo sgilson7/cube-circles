@@ -93,7 +93,7 @@
   {
     "name": "a seller short of stock is short",
     "file": "crates/core/src/econ.rs",
-    "find": "} else if units < p.required_units {",
+    "find": "} else if units < owed {",
     "replace": "} else if false {",
     "test": "a_seller_short_of_stock_sells_what_it_has"
   },
@@ -156,7 +156,7 @@
   {
     "name": "production limited by cash keeps goods and money bounded over a decade",
     "file": "crates/core/src/econ.rs",
-    "find": "let mut units = p.output.min(self.cash[c] / self.cost[c]);",
+    "find": "let mut units = self.capacity(c as u32).min(self.cash[c] / self.cost[c]);",
     "replace": "let mut units = p.output * 40;",
     "test": "money_and_goods_stay_below_the_stated_bounds_for_a_decade"
   },
@@ -362,5 +362,61 @@
     "find": "\"shares\" => true,",
     "replace": "\"shares\" => false,",
     "test": "holdings_show_as_shares_until_coins_are_chosen"
+  },
+  {
+    "name": "every required purchase is the average size",
+    "file": "crates/core/src/econ.rs",
+    "find": "(p.required_units + d).max(1)",
+    "replace": "p.required_units",
+    "test": "a_required_purchase_is_a_private_size_around_the_average"
+  },
+  {
+    "name": "customers feel quality in proportion",
+    "file": "crates/core/src/econ.rs",
+    "find": "q = q * quality / 1000;",
+    "replace": "q = quality;",
+    "test": "customers_feel_quality_more_than_in_proportion"
+  },
+  {
+    "name": "every circle can make the same",
+    "file": "crates/core/src/econ.rs",
+    "find": "p.output * self.quality[circle as usize] / 1000",
+    "replace": "p.output",
+    "test": "skill_sets_how_much_a_circle_can_make"
+  },
+  {
+    "name": "every resold product lends the same visibility",
+    "file": "crates/core/src/econ.rs",
+    "find": ".map(|l| p.visibility_step * self.appeal_in_cube(l.source, k) / 1000)",
+    "replace": ".map(|_| p.visibility_step)",
+    "test": "a_better_product_lends_more_visibility"
+  },
+  {
+    "name": "no purchase for visibility",
+    "file": "crates/core/src/econ.rs",
+    "find": "if !held {",
+    "replace": "if false {",
+    "test": "a_dri_buys_the_best_linked_product_for_visibility"
+  },
+  {
+    "name": "the best guess counts all the money",
+    "file": "crates/core/src/observer.rs",
+    "find": "right += get(truth, a, sellers[guess]);",
+    "replace": "right += paid;",
+    "test": "traceability_of_a_hand_made_star"
+  },
+  {
+    "name": "entropy ignores the spread",
+    "file": "crates/core/src/observer.rs",
+    "find": "(log2_milli(total) - (sum / total as i128) as i64).max(0)",
+    "replace": "log2_milli(total)",
+    "test": "logarithms_and_entropy_worked_by_hand"
+  },
+  {
+    "name": "log2 drops its fraction",
+    "file": "crates/core/src/observer.rs",
+    "find": "frac |= 1;",
+    "replace": "frac |= 0;",
+    "test": "logarithms_and_entropy_worked_by_hand"
   }
 ]

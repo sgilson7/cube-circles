@@ -15,6 +15,22 @@
 //!   required purchases and the posted reference prices, takes the expected
 //!   required amount off each total, and places what is left. This is the
 //!   brief's claim that required purchases hide the flows, measured.
+//!
+//! Traceability of optional resale (T4), from the observer's estimate of
+//! where each buyer's resale money went:
+//! - `attribution`: the share of resale money paid to the partner the
+//!   observer would name as each buyer's seller, its best guess. Möser et al.
+//!   score a guessing rule on Monero the same way, by how often its guess is
+//!   right ("An Empirical Analysis of Traceability in the Monero
+//!   Blockchain", PoPETs 2018). `chance` is the same for a guess at random.
+//! - `bits` and `max_bits`: the entropy of the observer's estimate over each
+//!   buyer's partners, and its largest possible value, log2 of the number
+//!   of partners, in thousandths of a bit, weighted by resale money. The
+//!   entropy is Serjantov and Danezis's effective anonymity set size ("Towards
+//!   an Information Theoretic Metric for Anonymity", PET 2002); bits over
+//!   max_bits is Díaz et al.'s degree of anonymity ("Towards Measuring
+//!   Anonymity", PET 2002), `anonymity` in permille. It measures the
+//!   observer's uncertainty, not whether it is right.
 
 use std::collections::BTreeMap;
 
@@ -36,6 +52,15 @@ pub struct Reading {
     pub optional_score: i64,
     pub total: i64,
     pub optional_total: i64,
+    /// Permille of resale money on the observer's best guess per buyer.
+    pub attribution: i64,
+    /// Permille of resale money a guess at random would place right.
+    pub chance: i64,
+    /// Thousandths of a bit of the observer's uncertainty, and its most.
+    pub bits: i64,
+    pub max_bits: i64,
+    /// Degree of anonymity, permille: bits over max_bits.
+    pub anonymity: i64,
     /// Every directed link with a true or estimated flow, all money.
     pub placed: Vec<Placed>,
 }
@@ -108,6 +133,93 @@ pub fn score(pairs: &[Pair], estimate: &BTreeMap<Pair, i64>, truth: &BTreeMap<Pa
     }
 }
 
+/// log2 of `x`, in thousandths, for x of 1 or more (0 below that). Whole
+/// part from the highest bit; twenty fractional bits by repeated squaring.
+pub fn log2_milli(x: i64) -> i64 {
+    if x < 1 {
+        return 0;
+    }
+    let n = 63 - x.leading_zeros() as i64;
+    // m holds x / 2^n in [1, 2), scaled by 2^62
+    let mut m: u128 = (x as u128) << (62 - n);
+    let mut frac: i64 = 0;
+    for _ in 0..20 {
+        m = (m * m) >> 62;
+        frac <<= 1;
+        if m >= 1u128 << 63 {
+            m >>= 1;
+            frac |= 1;
+        }
+    }
+    n * 1000 + (frac * 1000 + (1 << 19)) / (1 << 20)
+}
+
+/// The entropy of a distribution given as whole weights, in thousandths of a
+/// bit: log2(T) - sum w log2(w) / T. Uniform when every weight is 0.
+pub fn entropy_milli(weights: &[i64]) -> i64 {
+    let total: i64 = weights.iter().map(|&w| w.max(0)).sum();
+    if total == 0 {
+        return log2_milli(weights.len() as i64);
+    }
+    let sum: i128 = weights
+        .iter()
+        .filter(|&&w| w > 0)
+        .map(|&w| w as i128 * log2_milli(w) as i128)
+        .sum();
+    (log2_milli(total) - (sum / total as i128) as i64).max(0)
+}
+
+/// (attribution, chance, bits, max_bits, anonymity) for the resale money in
+/// `truth` against the observer's `estimate`.
+pub fn traceability(
+    pairs: &[Pair],
+    estimate: &BTreeMap<Pair, i64>,
+    truth: &BTreeMap<Pair, i64>,
+) -> (i64, i64, i64, i64, i64) {
+    let mut by_buyer: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for &(a, b) in pairs {
+        by_buyer.entry(a).or_default().push(b);
+    }
+    let get = |m: &BTreeMap<Pair, i64>, a: u32, b: u32| m.get(&(a, b)).copied().unwrap_or(0);
+    let (mut total, mut right, mut chance) = (0i64, 0i64, 0i64);
+    let (mut bits, mut max_bits) = (0i128, 0i128);
+    for (&a, sellers) in &by_buyer {
+        let paid: i64 = sellers.iter().map(|&b| get(truth, a, b)).sum();
+        if paid <= 0 {
+            continue;
+        }
+        let n = sellers.len() as i64;
+        let est: Vec<i64> = sellers.iter().map(|&b| get(estimate, a, b).max(0)).collect();
+        // the best guess: the largest estimate, the lowest number on a tie
+        let mut guess = 0;
+        for i in 1..sellers.len() {
+            if est[i] > est[guess] || (est[i] == est[guess] && sellers[i] < sellers[guess]) {
+                guess = i;
+            }
+        }
+        total += paid;
+        right += get(truth, a, sellers[guess]);
+        chance += paid / n;
+        bits += paid as i128 * entropy_milli(&est) as i128;
+        max_bits += paid as i128 * log2_milli(n) as i128;
+    }
+    if total == 0 {
+        return (0, 0, 0, 0, 0);
+    }
+    let anonymity = if max_bits == 0 {
+        0
+    } else {
+        (bits * 1000 / max_bits) as i64
+    };
+    (
+        right * 1000 / total,
+        chance * 1000 / total,
+        (bits / total as i128) as i64,
+        (max_bits / total as i128) as i64,
+        anonymity,
+    )
+}
+
 fn totals(pairs: &[Pair], m: &BTreeMap<Pair, i64>) -> (BTreeMap<u32, i64>, BTreeMap<u32, i64>) {
     let mut paid = BTreeMap::new();
     let mut recv = BTreeMap::new();
@@ -165,9 +277,15 @@ pub fn read(links: &[Link], flows: &[Flow], opened: &[u32], expected: &dyn Fn(u3
         })
         .filter(|p| p.estimate != 0 || p.truth != 0)
         .collect();
+    let (attribution, chance, bits, max_bits, anonymity) = traceability(&pairs, &opt_estimate, &opt_truth);
     Reading {
         score: score(&pairs, &estimate, &truth),
         optional_score: score(&pairs, &opt_estimate, &opt_truth),
+        attribution,
+        chance,
+        bits,
+        max_bits,
+        anonymity,
         total: truth.values().sum(),
         optional_total: opt_truth.values().sum(),
         placed,
@@ -177,6 +295,44 @@ pub fn read(links: &[Link], flows: &[Flow], opened: &[u32], expected: &dyn Fn(u3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn logarithms_and_entropy_worked_by_hand() {
+        // log2 of powers of two is exact; log2(3) = 1.58496
+        assert_eq!(log2_milli(1), 0);
+        assert_eq!(log2_milli(8), 3000);
+        assert_eq!(log2_milli(3), 1585);
+        assert_eq!(log2_milli(1000), 9966);
+        // a fair choice of 4 is 2 bits; certainty is 0
+        assert_eq!(entropy_milli(&[5, 5, 5, 5]), 2000);
+        assert_eq!(entropy_milli(&[0, 7, 0]), 0);
+        // 3/4 and 1/4 is 0.8113 bits. In thousandths: log2 400 = 8,644,
+        // log2 300 = 8,229, log2 100 = 6,644; (300 x 8,229 + 100 x 6,644) /
+        // 400 = 7,832 (cut), and 8,644 - 7,832 = 812: a thousandth over, from
+        // rounding each logarithm
+        assert_eq!(entropy_milli(&[300, 100]), 812);
+        // nothing known: uniform over 3, log2 3
+        assert_eq!(entropy_milli(&[0, 0, 0]), 1585);
+    }
+
+    #[test]
+    fn traceability_of_a_hand_made_star() {
+        // circle 0 pays 1 300 and 2 100 in resale. An observer that
+        // estimates 200 and 200 guesses circle 1 (a tie goes to the lower
+        // number): right on 300 of 400 money, 750 permille. A guess at random
+        // over 2 partners places half, 500. Its estimate is 1 bit of a
+        // possible 1: degree 1000.
+        let pairs = vec![(0, 1), (0, 2)];
+        let truth: BTreeMap<Pair, i64> = [((0, 1), 300), ((0, 2), 100)].into_iter().collect();
+        let even: BTreeMap<Pair, i64> = [((0, 1), 200), ((0, 2), 200)].into_iter().collect();
+        assert_eq!(traceability(&pairs, &even, &truth), (750, 500, 1000, 1000, 1000));
+        // an observer that knows the truth: the same guess, 812 of 1000
+        // thousandths of a bit (see the entropy test)
+        assert_eq!(traceability(&pairs, &truth, &truth), (750, 500, 812, 1000, 812));
+        // one that guesses wrong, all on circle 2: 100 of 400 right, 0 bits
+        let wrong: BTreeMap<Pair, i64> = [((0, 2), 400)].into_iter().collect();
+        assert_eq!(traceability(&pairs, &wrong, &truth), (250, 500, 0, 1000, 0));
+    }
     use crate::layout::LinkKind;
 
     fn link(a: u32, b: u32) -> Link {

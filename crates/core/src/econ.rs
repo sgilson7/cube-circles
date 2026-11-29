@@ -32,6 +32,7 @@ pub mod purpose {
     pub const PERCEIVE: u32 = 6;
     pub const SLIP: u32 = 7;
     pub const EXCHANGE: u32 = 8;
+    pub const REQUIRED: u32 = 9;
 }
 
 /// Every number a rule uses. Permille values are thousandths.
@@ -42,6 +43,10 @@ pub struct Params {
     pub start_cash: i64,
     /// Units a circle can make in a week.
     pub output: i64,
+    /// Whether a circle's skill sets how much it can make (T4): `output` x
+    /// quality / 1000, so a circle of skill 1400 can make 112 units where
+    /// an average one makes 80. Off: every circle can make `output`.
+    pub output_by_skill: bool,
     /// Whether a circle makes what it expects to sell (T2): last week's
     /// units of its own product sold (to customers or circles), raised by
     /// `plan_margin` permille, plus `plan_floor`, less the stock it still
@@ -52,13 +57,29 @@ pub struct Params {
     /// Cost of a unit for a circle of skill 1000; a circle pays
     /// `base_cost * 1000 / quality`, rounded up.
     pub base_cost: i64,
-    /// Units in each required purchase.
+    /// Units in each required purchase, on average.
     pub required_units: i64,
+    /// How far a required purchase's size may be from the average, drawn
+    /// for each buyer, seller and week and seen by no outsider (T4: "a
+    /// certain amount", "obfuscated volume"). 0 makes every purchase the
+    /// same size.
+    pub required_spread: i64,
+    /// Whether a required purchase is made at the seller's own posted price
+    /// (CC-Q5 B) rather than its cube's reference price (CC-Q5 A).
+    pub required_at_posted: bool,
     /// Whether required purchases happen (the observer's comparison run
     /// turns them off).
     pub required: bool,
     /// Most units a DRI buys from one neighbour for resale in a week.
     pub optional_units: i64,
+    /// Units a DRI buys each week of the most appealing product it is
+    /// linked to, to sell beside its own for visibility, when it holds none
+    /// (T4: "sell it so that their product can get visibility alongside
+    /// it"). 0 turns this off.
+    pub visibility_units: i64,
+    /// Whether a resold product lends visibility in proportion to how much
+    /// the customers like it (T4). Off: every resold product lends the same.
+    pub visibility_appeal: bool,
     /// Most of a circle's cash spent on optional purchases in a week.
     pub optional_share: i64,
     /// Each cube's outside customers spend this much a week.
@@ -70,6 +91,10 @@ pub struct Params {
     /// A variant this far from the customers' taste or further gets the
     /// floor appeal.
     pub radius: i64,
+    /// How sharply customers prefer quality (T4): appeal follows quality
+    /// raised to this power, so with 3 a product 1.5 times as good is
+    /// liked 3.4 times as much (the superstar effect). 1 is in proportion.
+    pub quality_power: u32,
     /// Appeal at or beyond the radius, permille of quality.
     pub appeal_floor: i64,
     /// Variants and tastes stay this close to the cube's main product.
@@ -117,17 +142,23 @@ impl Params {
             layout,
             start_cash: 8_000,
             output: 80,
+            output_by_skill: true,
             plan_output: true,
             plan_margin: 200,
             plan_floor: 10,
             base_cost: 50,
             required_units: 10,
+            required_spread: 8,
+            required_at_posted: false,
             required: true,
             optional_units: 10,
+            visibility_units: 5,
+            visibility_appeal: true,
             optional_share: 200,
             budget: 64_000,
             market_rounds: 3,
             radius: 400,
+            quality_power: 3,
             appeal_floor: 300,
             band: 200,
             visibility_step: 150,
@@ -160,7 +191,7 @@ impl Params {
     /// highest price. A circle has at most 8 links: 3 cube edges, 2 ring
     /// links and 3 edges of the cube of rings.
     pub fn income_max(&self) -> i64 {
-        self.budget + 8 * (self.required_units + self.optional_units) * self.price_max
+        self.budget + 8 * (self.required_units + self.required_spread + self.optional_units) * self.price_max
     }
     /// A circle's cash after pay stays below this (CC-14): pay takes at
     /// least a tenth, so cash after pay is at most nine tenths of (cash +
@@ -177,8 +208,16 @@ impl Params {
     /// A stock of goods stays below this: a week adds at most the output
     /// plus every link's required and optional purchases, and spoilage takes
     /// a tenth, rounded up.
+    pub fn max_capacity(&self) -> i64 {
+        if self.output_by_skill {
+            // the most skilled member, raised by the founders' strength
+            self.output * self.skill_high * (1000 + self.founders_strength.max(0)) / 1_000_000
+        } else {
+            self.output
+        }
+    }
     pub fn stock_bound(&self) -> i64 {
-        9 * (self.output + 8 * (self.required_units + self.optional_units))
+        9 * (self.max_capacity() + 8 * (self.required_units + self.required_spread + self.optional_units))
     }
 }
 
@@ -357,6 +396,15 @@ pub fn appeal(quality: i64, variant: i64, taste: i64, radius: i64, floor: i64) -
     let d = (variant - taste).abs();
     let near = (radius - d).max(0);
     quality * (floor + (1000 - floor) * near / radius) / 1000
+}
+
+/// Quality as customers feel it, permille: `quality^power / 1000^(power-1)`.
+pub fn felt_quality(quality: i64, power: u32) -> i64 {
+    let mut q = quality;
+    for _ in 1..power.max(1) {
+        q = q * quality / 1000;
+    }
+    q
 }
 
 /// Splits `total` in proportion to `weights`, in whole coins, giving the
@@ -546,7 +594,7 @@ impl World {
     fn appeal_in_cube(&self, source: u32, cube: usize) -> i64 {
         let p = &self.params;
         appeal(
-            self.quality[source as usize],
+            felt_quality(self.quality[source as usize], p.quality_power),
             self.variant[source as usize],
             self.taste[cube],
             p.radius,
@@ -584,7 +632,7 @@ impl World {
 
         // 2. Produce what cash covers.
         for c in 0..circles {
-            let mut units = p.output.min(self.cash[c] / self.cost[c]);
+            let mut units = self.capacity(c as u32).min(self.cash[c] / self.cost[c]);
             if p.plan_output {
                 let plan = last_moved[c] * (1000 + p.plan_margin) / 1000 + p.plan_floor - self.own[c];
                 units = units.min(plan.max(0));
@@ -776,14 +824,18 @@ impl World {
         txs: &mut Vec<Tx>,
         t: &mut Totals,
     ) -> Commitment {
-        let p = &self.params;
         let (b, s) = (buyer as usize, seller as usize);
-        let price = self.reference[s / 8];
-        let units = p.required_units.min(self.own[s]);
+        let price = if self.params.required_at_posted {
+            self.price[s]
+        } else {
+            self.reference[s / 8]
+        };
+        let owed = self.required_size(w, buyer, seller);
+        let units = owed.min(self.own[s]);
         let amount = units * price;
         let status = if self.cash[b] < amount {
             Status::Violated
-        } else if units < p.required_units {
+        } else if units < owed {
             Status::Short
         } else {
             Status::Discharged
@@ -823,7 +875,7 @@ impl World {
             week: w,
             buyer,
             seller,
-            units: p.required_units,
+            units: owed,
             price,
             status,
         }
@@ -853,47 +905,117 @@ impl World {
             .collect();
         options.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         for (_, n) in options {
-            let s = n as usize;
-            let units = p.optional_units.min(self.own[s]).min(budget / self.price[s]);
-            if units <= 0 {
-                continue;
-            }
-            let amount = units * self.price[s];
-            budget -= amount;
-            self.cash[c] -= amount;
-            self.cash[s] += amount;
-            self.own[s] -= units;
-            self.moved[s] += units;
-            add_lot(&mut self.lots[c], n, units);
-            self.revenue_week[s] += amount;
-            self.spent_week[c] += amount;
-            t.optional_money += amount;
-            t.optional_count += 1;
-            self.flows.push(Flow {
-                buyer: circle,
-                seller: n,
-                amount,
-                required: false,
-            });
-            txs.push(Tx {
-                week: w,
-                kind: Kind::Optional,
-                from: circle,
-                to: n,
-                units,
-                amount,
-                source: n,
-                status: Status::Plain,
-            });
+            self.buy_resale(w, circle, n, p.optional_units, &mut budget, txs, t);
         }
+        // Visibility: the most appealing product this circle is linked to,
+        // bought in a small lot when the circle holds none of it, whatever
+        // its margin (T4).
+        if p.visibility_units > 0 {
+            let k = c / 8;
+            let best = self.partners(circle).into_iter().max_by(|&a, &b| {
+                self.appeal_in_cube(a, k)
+                    .cmp(&self.appeal_in_cube(b, k))
+                    .then(b.cmp(&a))
+            });
+            if let Some(n) = best {
+                let held = self.lots[c].iter().any(|l| l.source == n && l.units > 0);
+                if !held {
+                    self.buy_resale(w, circle, n, p.visibility_units, &mut budget, txs, t);
+                }
+            }
+        }
+    }
+
+    /// One optional purchase of up to `cap` units of `n`'s product at its
+    /// posted price, within `budget`; false when nothing was bought.
+    #[allow(clippy::too_many_arguments)]
+    fn buy_resale(
+        &mut self,
+        w: u32,
+        circle: u32,
+        n: u32,
+        cap: i64,
+        budget: &mut i64,
+        txs: &mut Vec<Tx>,
+        t: &mut Totals,
+    ) -> bool {
+        let c = circle as usize;
+        let s = n as usize;
+        let units = cap.min(self.own[s]).min(*budget / self.price[s]);
+        if units <= 0 {
+            return false;
+        }
+        let amount = units * self.price[s];
+        *budget -= amount;
+        self.cash[c] -= amount;
+        self.cash[s] += amount;
+        self.own[s] -= units;
+        self.moved[s] += units;
+        add_lot(&mut self.lots[c], n, units);
+        self.revenue_week[s] += amount;
+        self.spent_week[c] += amount;
+        t.optional_money += amount;
+        t.optional_count += 1;
+        self.flows.push(Flow {
+            buyer: circle,
+            seller: n,
+            amount,
+            required: false,
+        });
+        txs.push(Tx {
+            week: w,
+            kind: Kind::Optional,
+            from: circle,
+            to: n,
+            units,
+            amount,
+            source: n,
+            status: Status::Plain,
+        });
+        true
     }
 
     /// Visibility, permille: more for each distinct product resold, up to a
     /// limit (CC-6).
     pub fn visibility_now(&self, circle: u32) -> i64 {
         let p = &self.params;
+        if p.visibility_appeal {
+            // each resold product lends the step scaled by how much this
+            // cube's customers like it; the best few count
+            let k = circle as usize / 8;
+            let mut lent: Vec<i64> = self.lots[circle as usize]
+                .iter()
+                .filter(|l| l.units > 0)
+                .map(|l| p.visibility_step * self.appeal_in_cube(l.source, k) / 1000)
+                .collect();
+            lent.sort_by(|a, b| b.cmp(a));
+            return 1000 + lent.iter().take(p.visibility_sources as usize).sum::<i64>();
+        }
         let sources = self.lots[circle as usize].iter().filter(|l| l.units > 0).count() as i64;
         1000 + p.visibility_step * sources.min(p.visibility_sources)
+    }
+
+    /// The most a circle can make in a week.
+    pub fn capacity(&self, circle: u32) -> i64 {
+        let p = &self.params;
+        if p.output_by_skill {
+            p.output * self.quality[circle as usize] / 1000
+        } else {
+            p.output
+        }
+    }
+
+    /// The size of the required purchase `buyer` owes `seller` in week `w`:
+    /// the average plus a private draw within the spread, never below 1.
+    pub fn required_size(&self, w: u32, buyer: u32, seller: u32) -> i64 {
+        let p = &self.params;
+        if p.required_spread <= 0 {
+            return p.required_units;
+        }
+        let entity = buyer * self.layout().circles() + seller;
+        let d = Rng::keyed(self.seed, w, entity, purpose::REQUIRED)
+            .between(-(p.required_spread as i32), p.required_spread as i32) as i64;
+        (p.required_units + d).max(1)
     }
 
     fn outside_market(&mut self, w: u32, cube: usize, txs: &mut Vec<Tx>, t: &mut Totals) {
@@ -1101,6 +1223,7 @@ mod tests {
         // with planning off it makes the full 80
         let mut p = small();
         p.plan_output = false;
+        p.output_by_skill = false;
         let mut w = World::new(p, 2, true);
         w.moved[0] = 30;
         w.own[0] = 6;
@@ -1161,6 +1284,98 @@ mod tests {
     }
 
     #[test]
+    fn a_required_purchase_is_a_private_size_around_the_average() {
+        let mut p = small();
+        p.required_spread = 0;
+        let w = World::new(p, 3, true);
+        assert_eq!(w.required_size(5, 0, 1), 10);
+        // spread 8: every size from 10 - 8 = 2 to 10 + 8 = 18, the same for
+        // the same buyer, seller and week, and about 10 on average
+        let w = World::new(small(), 3, true);
+        let mut sizes = Vec::new();
+        for week in 0..20 {
+            for (b, s) in [(0, 1), (1, 0), (0, 2), (5, 7)] {
+                let q = w.required_size(week, b, s);
+                assert!((2..=18).contains(&q), "{q}");
+                assert_eq!(q, w.required_size(week, b, s));
+                sizes.push(q);
+            }
+        }
+        let mean = sizes.iter().sum::<i64>() * 10 / sizes.len() as i64;
+        assert!((80..=120).contains(&mean), "mean x 10 = {mean}");
+        sizes.sort();
+        sizes.dedup();
+        assert!(sizes.len() >= 10, "{} sizes", sizes.len());
+    }
+
+    #[test]
+    fn customers_feel_quality_more_than_in_proportion() {
+        // 1,500 cubed over 1,000 squared: 3,375, so half again as good is
+        // liked 3.4 times as much
+        assert_eq!(felt_quality(1500, 3), 3375);
+        assert_eq!(felt_quality(1000, 3), 1000);
+        assert_eq!(felt_quality(800, 3), 512);
+        assert_eq!(felt_quality(1200, 1), 1200);
+    }
+
+    #[test]
+    fn skill_sets_how_much_a_circle_can_make() {
+        let mut w = World::new(small(), 3, true);
+        // 80 x 1,250 / 1,000 = 100; 80 x 700 / 1,000 = 56
+        w.quality[0] = 1250;
+        w.quality[1] = 700;
+        assert_eq!((w.capacity(0), w.capacity(1)), (100, 56));
+        w.params.output_by_skill = false;
+        assert_eq!((w.capacity(0), w.capacity(1)), (80, 80));
+    }
+
+    #[test]
+    fn a_better_product_lends_more_visibility() {
+        let mut w = World::new(small(), 7, true);
+        // source 1 on the cube's taste at quality 1,000: appeal 1,000, so
+        // 150 x 1,000 / 1,000 = 150 more
+        for (c, q) in [(1, 1000), (2, 1200)] {
+            w.quality[c] = q;
+            w.variant[c] = w.taste[0];
+        }
+        add_lot(&mut w.lots[0], 1, 5);
+        assert_eq!(w.visibility_now(0), 1150);
+        // source 2 at quality 1,200 is felt as 1,728: 150 x 1,728 / 1,000 = 259
+        add_lot(&mut w.lots[0], 2, 5);
+        assert_eq!(w.visibility_now(0), 1000 + 150 + 259);
+    }
+
+    #[test]
+    fn a_dri_buys_the_best_linked_product_for_visibility() {
+        let mut w = World::new(small(), 8, true);
+        w.links = w.layout().links(0);
+        // before any market every margin is below 0, so the only purchase
+        // is for visibility: 5 units of the partner customers like best.
+        // Every partner is made plain (quality 800) except circle 2, made
+        // the best (quality 1,500 on the cube's taste).
+        for n in w.partners(0) {
+            w.quality[n as usize] = 800;
+        }
+        w.quality[2] = 1500;
+        w.variant[2] = w.taste[0];
+        let best = 2;
+        w.own = vec![50; 512];
+        let mut t = Totals::default();
+        w.optional_purchases(0, 0, &mut Vec::new(), &mut t);
+        assert_eq!(t.optional_count, 1);
+        assert_eq!(
+            w.lots[0],
+            vec![Lot {
+                source: best,
+                units: 5
+            }]
+        );
+        // holding some already, it buys none the next week
+        w.optional_purchases(1, 0, &mut Vec::new(), &mut t);
+        assert_eq!(t.optional_count, 1);
+    }
+
+    #[test]
     fn a_skilled_dri_slips_less() {
         let p = small();
         // skill 600: 30 x 800 / 800 = 30 permille; skill 1000: 30 x 400 / 800 = 15
@@ -1171,7 +1386,9 @@ mod tests {
 
     #[test]
     fn a_buyer_short_of_cash_violates_and_nothing_moves() {
-        let mut w = World::new(small(), 1, true);
+        let mut p = small();
+        p.required_spread = 0;
+        let mut w = World::new(p, 1, true);
         w.links = w.layout().links(0);
         w.own[1] = 50;
         w.reference[0] = 100;
@@ -1194,7 +1411,9 @@ mod tests {
 
     #[test]
     fn a_seller_short_of_stock_sells_what_it_has() {
-        let mut w = World::new(small(), 1, true);
+        let mut p = small();
+        p.required_spread = 0;
+        let mut w = World::new(p, 1, true);
         w.own[1] = 4;
         w.reference[0] = 100;
         let mut t = Totals::default();
@@ -1276,7 +1495,9 @@ mod tests {
 
     #[test]
     fn reselling_raises_visibility() {
-        let mut w = World::new(small(), 7, true);
+        let mut p = small();
+        p.visibility_appeal = false;
+        let mut w = World::new(p, 7, true);
         assert_eq!(w.visibility_now(0), 1000);
         add_lot(&mut w.lots[0], 1, 5);
         assert_eq!(w.visibility_now(0), 1150);
@@ -1289,7 +1510,9 @@ mod tests {
 
     #[test]
     fn no_optional_purchase_without_a_positive_margin() {
-        let mut w = World::new(small(), 8, true);
+        let mut p = small();
+        p.visibility_units = 0;
+        let mut w = World::new(p, 8, true);
         w.links = w.layout().links(0);
         // before any market, sell-through is 0, so every margin is below 0
         for n in w.partners(0) {

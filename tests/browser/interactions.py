@@ -86,6 +86,12 @@ def run(page, check, engine):
     check("Circle 1-1-1" in page.inner_text("#observer-guide"), "the observer lists the opened ledger")
     check(page.locator("#observer-scores tbody tr").count() == 2, "the observer is scored with and without required purchases")
 
+    # traceability: five measures, each for both runs
+    tab(page, "trace")
+    rows = page.locator("#trace-table tbody tr").count()
+    check(rows == 5, f"the traceability table has its five measures ({rows})")
+    check(page.locator("#trace-table thead th").count() == 3, "each measure is shown with and without required purchases")
+
     # transactions, filtered to required purchases
     tab(page, "tx")
     page.click(f"#tx-guide button:text-is('{STRINGS['kind.required']}')")

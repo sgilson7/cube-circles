@@ -47,7 +47,9 @@ fn every_screen_draws_with_every_string_filled() {
     let mut all = Vec::new();
     for week in ["0", "60"] {
         all.extend(problems(&s.act("jump", week)));
-        for tab in ["look", "rank", "tx", "founders", "observer", "results", "about"] {
+        for tab in [
+            "look", "rank", "tx", "founders", "observer", "trace", "results", "about",
+        ] {
             all.extend(problems(&s.act("tab", tab)));
         }
         for place in [
@@ -108,7 +110,9 @@ fn the_page_learns_the_hand_worked_counts_from_the_glossary() {
         "{}",
         def("Cube of rings")
     );
-    assert!(def("Required purchase").starts_with("The 10 units"));
+    // the default average, 10, and spread, 8, filled into the definition
+    let r = def("Required purchase");
+    assert!(r.contains("10 on average, more or fewer by up to 8"), "{r}");
 }
 
 /// The value of the row labelled `key` in the panel `id` of a ui reply.

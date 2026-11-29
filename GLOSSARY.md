@@ -80,7 +80,7 @@ The price of a required purchase: the middle of the seller's cube's posted price
 
 ### Required purchase
 
-The {required_units} units each circle must buy each week from every circle it is linked to, at the seller's cube's reference price.
+The units each circle must buy each week from every circle it is linked to, at the seller's cube's reference price: {required_units} on average, more or fewer by up to {required_spread} each week, and only the two circles know how many.
 
 Not: fee, tax, dues
 
@@ -110,7 +110,7 @@ A circle's version of its cube's main product. Customers like a variant more the
 
 ### Visibility
 
-How easily outside customers find a circle: {visibility_step} more for each other circle's product it resells, counting up to {visibility_sources}.
+How easily outside customers find a circle: up to {visibility_step} more for each other circle's product it resells, more for a product customers like more, counting the best {visibility_sources}.
 
 ### Wealth
 

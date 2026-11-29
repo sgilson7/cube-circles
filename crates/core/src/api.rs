@@ -27,17 +27,19 @@ pub enum Tab {
     Tx,
     Founders,
     Observer,
+    Trace,
     Results,
     About,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 7] = [
+    pub const ALL: [Tab; 8] = [
         Tab::Look,
         Tab::Rank,
         Tab::Tx,
         Tab::Founders,
         Tab::Observer,
+        Tab::Trace,
         Tab::Results,
         Tab::About,
     ];
@@ -48,6 +50,7 @@ impl Tab {
             Tab::Tx => "tx",
             Tab::Founders => "founders",
             Tab::Observer => "observer",
+            Tab::Trace => "trace",
             Tab::Results => "results",
             Tab::About => "about",
         }
@@ -99,11 +102,31 @@ pub struct ViewState {
     pub shares: bool,
 }
 
+impl Scores {
+    pub fn of(r: &Reading) -> Scores {
+        Scores {
+            score: r.score,
+            optional: r.optional_score,
+            attribution: r.attribution,
+            chance: r.chance,
+            bits: r.bits,
+            max_bits: r.max_bits,
+            anonymity: r.anonymity,
+        }
+    }
+}
+
 /// The observer's two scores for one week.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Scores {
     pub score: i64,
     pub optional: i64,
+    /// Traceability of resale (T4; `observer::traceability`).
+    pub attribution: i64,
+    pub chance: i64,
+    pub bits: i64,
+    pub max_bits: i64,
+    pub anonymity: i64,
 }
 
 /// A term and its definition, for the page's hover hints.
@@ -303,10 +326,7 @@ impl Session {
         let reference = self.main.reference.clone();
         let expected = move |_buyer: u32, seller: u32| q * reference[seller as usize / 8];
         let r = observer::read(&self.main.links, &self.main.flows, &self.opened, &expected);
-        self.obs_main.push(Scores {
-            score: r.score,
-            optional: r.optional_score,
-        });
+        self.obs_main.push(Scores::of(&r));
         self.reading = r;
         let r2 = observer::read(
             &self.unrequired.links,
@@ -314,10 +334,7 @@ impl Session {
             &self.opened,
             &|_, _| 0,
         );
-        self.obs_unrequired.push(Scores {
-            score: r2.score,
-            optional: r2.optional_score,
-        });
+        self.obs_unrequired.push(Scores::of(&r2));
     }
 
     fn reread(&mut self) {
@@ -329,8 +346,7 @@ impl Session {
         let expected = move |_buyer: u32, seller: u32| q * reference[seller as usize / 8];
         self.reading = observer::read(&self.main.links, &self.main.flows, &self.opened, &expected);
         if let Some(last) = self.obs_main.last_mut() {
-            last.score = self.reading.score;
-            last.optional = self.reading.optional_score;
+            *last = Scores::of(&self.reading);
         }
         let r2 = observer::read(
             &self.unrequired.links,
@@ -339,8 +355,7 @@ impl Session {
             &|_, _| 0,
         );
         if let Some(last) = self.obs_unrequired.last_mut() {
-            last.score = r2.score;
-            last.optional = r2.optional_score;
+            *last = Scores::of(&r2);
         }
     }
 
@@ -604,6 +619,7 @@ impl Session {
             ("circles", p.layout.circles().to_string()),
             ("persons", p.layout.persons().to_string()),
             ("required_units", p.required_units.to_string()),
+            ("required_spread", p.required_spread.to_string()),
             ("optional_units", p.optional_units.to_string()),
             ("budget", view::money(p.budget)),
             ("output", p.output.to_string()),

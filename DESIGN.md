@@ -41,3 +41,9 @@ How PLAN.md rows 3 to 15 are built. Decisions made here alone are also rows in `
 - Levels: world (cube of rings) → ring → cube → circle → person, with a breadcrumb. A draw list of integer-coordinate shapes (line, circle, rect, poly, text) each with a class and an optional action; tiers (quintiles by money held) carried by a class and a text label, never colour alone.
 - Panels: kv tables, ranked tables (rings, cubes, circles, people by money held, revenue or profit over 4 weeks, growth over 13 weeks), transactions (filter by entity and kind, paged), commitments, sparkline bars, founders and observer and results panels. Every row can carry an action (inspect, set founders, open ledger).
 - Controls: play, pause, step, speed (1, 4, 16, 52 weeks a second, as weeks per tick and ms per tick), jump to week (replays from 0), new seed; since T3 (R2.19), Shares or Coins for holdings, Shares by default.
+
+## T4 (R2.22, R2.25)
+
+- Customers feel quality cubed (`felt_quality`); a circle can make `output` × quality / 1000; a required purchase is 10 ± 8 units, drawn per (week, buyer, seller) with purpose `REQUIRED`; each DRI buys 5 units of its most appealing linked product when it holds none; visibility per resold product is 150‰ × its appeal / 1000, the best three counting.
+- Bounds: income_max uses q + spread; stock_bound uses the largest capacity, `max_capacity()`.
+- Traceability tab: per week and run, `observer::traceability` on the resale estimate: best-guess share, chance share, entropy and its maximum (thousandths of a bit, weighted by resale money), degree of anonymity.

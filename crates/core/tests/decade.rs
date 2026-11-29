@@ -49,11 +49,13 @@ fn state_hash(w: &World) -> u64 {
 fn money_and_goods_stay_below_the_stated_bounds_for_a_decade() {
     let p = params();
     // the bounds worked by hand from the defaults: income_max = 64,000 +
-    // 8 x (10 + 10) x 400 = 128,000; cash 9 x 128,000 + 1,000 = 1,153,000;
-    // stock 9 x (80 + 8 x 20) = 2,160
-    assert_eq!(p.income_max(), 128_000);
-    assert_eq!(p.cash_bound(), 1_153_000);
-    assert_eq!(p.stock_bound(), 2_160);
+    // 8 x (10 + 8 + 10) x 400 = 153,600; cash 9 x 153,600 + 1,000 =
+    // 1,383,400; the most a circle can make is 80 x 1,300 x 1,400 /
+    // 1,000,000 = 145 (the best skill, raised by the founders' 40%), so
+    // stock 9 x (145 + 8 x 28) = 3,321
+    assert_eq!(p.income_max(), 153_600);
+    assert_eq!(p.cash_bound(), 1_383_400);
+    assert_eq!(p.stock_bound(), 3_321);
     for seed in SEEDS {
         run(seed, WEEKS, |w| {
             let wk = w.week;

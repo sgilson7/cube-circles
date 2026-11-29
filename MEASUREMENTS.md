@@ -21,6 +21,8 @@ The state measured rather than recalled, so later changes can be compared with i
 | Why total money levels off, T2 rules | scratch program over `tool_core`, 8 seeds (default) and 3 seeds (variants), years 16 to 20 | 38.70 million held against 18 x (customer money - materials) = 38.74 million; the same level from 0.5, 4.1, 25.6 and 102 million at the start; none from 0; within 5% by week 35 | 2026-11-28 |
 | Who ends up with the money, T2 rules | the same, per circle, money in millionths | wealth against skill: Spearman 0.97 (0.99 inside a cube); 98% of variance within cubes; equal skill gives Gini 0.007 against 0.073; founders 0.320% against 0.194% for their control (R2.20, R2.21) | 2026-11-28 |
 | Breaks caught, T3 | `python3 scripts/break_tests.py` | 52 of 52 | 2026-11-28 |
+| The claims under T4 rules | scratch programs over `tool_core`, 8 seeds, years 16 to 20 | founders 0.447% against 0.186% (2.50 times, at least 2.05); resale best guess 46.4% with required purchases against 75.4% without (chance 31.5%); placed right 45.7% against 81.2%; degree of anonymity 68.8% against 53.2%; Gini 0.129; materials 42.5% | 2026-11-28 |
+| Breaks caught, T4 | `python3 scripts/break_tests.py` | 60 of 60, after two rows were pointed at rewritten lines | 2026-11-28 |
 
 ## Not measured
 

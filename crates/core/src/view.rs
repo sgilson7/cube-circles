@@ -745,6 +745,7 @@ pub fn ui(s: &Session) -> Ui {
         Tab::Tx => (Vec::new(), None, transactions(s)),
         Tab::Founders => (Vec::new(), None, founders(s)),
         Tab::Observer => (Vec::new(), None, observer(s)),
+        Tab::Trace => (Vec::new(), None, trace(s)),
         Tab::Results => (Vec::new(), None, results(s)),
         Tab::About => (Vec::new(), None, about(s)),
     };
@@ -2167,6 +2168,101 @@ impl Session {
 }
 
 // --------------------------------------------------------------- observer
+
+/// The mean of one traceability measure over the last year of a run.
+fn year_mean(v: &[crate::api::Scores], f: fn(&crate::api::Scores) -> i64) -> i64 {
+    let tail: Vec<i64> = v.iter().rev().take(52).map(f).collect();
+    if tail.is_empty() {
+        0
+    } else {
+        tail.iter().sum::<i64>() / tail.len() as i64
+    }
+}
+
+/// The Traceability tab (T4): how well the outside observer can tell where
+/// resale money went, with required purchases and without.
+fn trace(s: &Session) -> Vec<Panel> {
+    let (m, u) = (&s.obs_main, &s.obs_unrequired);
+    let row = |key: &str, a: String, b: String| Row {
+        cells: vec![s.text(key), a, b],
+        act: None,
+        cls: String::new(),
+    };
+    let both = |f: fn(&crate::api::Scores) -> i64| (pct(year_mean(m, f)), pct(year_mean(u, f)));
+    let bits = |v: &[crate::api::Scores]| {
+        fill(
+            &s.text("trace.bits"),
+            &[
+                ("bits", decimal(year_mean(v, |x| x.bits))),
+                ("max", decimal(year_mean(v, |x| x.max_bits))),
+            ],
+        )
+    };
+    let (p1, p2) = both(|x| x.optional);
+    let (a1, a2) = both(|x| x.attribution);
+    let (c1, c2) = both(|x| x.chance);
+    let (d1, d2) = both(|x| x.anonymity);
+    let table = Table {
+        cols: ["col.measure", "run.required", "run.unrequired"]
+            .iter()
+            .map(|k| s.text(k))
+            .collect(),
+        rows: vec![
+            row("trace.placed", p1, p2),
+            row("trace.guess", a1, a2),
+            row("trace.chance", c1, c2),
+            row("trace.uncertainty", bits(m), bits(u)),
+            row("trace.anonymity", d1, d2),
+        ],
+        pager: Vec::new(),
+        note: s.text("note.trace"),
+    };
+    let series = |f: fn(&crate::api::Scores) -> i64| {
+        vec![
+            (
+                m.iter().map(f).collect::<Vec<i64>>(),
+                "s-main",
+                s.text("run.required"),
+            ),
+            (
+                u.iter().map(f).collect::<Vec<i64>>(),
+                "s-control",
+                s.text("run.unrequired"),
+            ),
+        ]
+    };
+    vec![
+        Panel {
+            id: "trace-guide".into(),
+            heading: s.text("panel.trace"),
+            text: vec![
+                s.text("guide.trace"),
+                s.text("guide.trace.measures"),
+                s.text("guide.trace.game"),
+            ],
+            ..Panel::default()
+        },
+        Panel {
+            id: "trace-table".into(),
+            heading: s.text("panel.trace.table"),
+            table: Some(table),
+            wide: true,
+            ..Panel::default()
+        },
+        Panel {
+            id: "trace-guess".into(),
+            heading: s.text("trace.guess"),
+            figure: Some(s.chart(&series(|x| x.attribution), s.text("trace.guess"), true)),
+            ..Panel::default()
+        },
+        Panel {
+            id: "trace-anonymity".into(),
+            heading: s.text("trace.anonymity"),
+            figure: Some(s.chart(&series(|x| x.anonymity), s.text("trace.anonymity"), true)),
+            ..Panel::default()
+        },
+    ]
+}
 
 fn observer(s: &Session) -> Vec<Panel> {
     let last = |v: &Vec<crate::api::Scores>| v.last().copied().unwrap_or_default();
