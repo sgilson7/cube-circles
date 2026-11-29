@@ -2,7 +2,7 @@
 
 The project's long-term memory, at most two pages. Rewrite it at each milestone (a stage boundary, a finished feature, a deploy) and before a handoff. After a compaction or in a new session, read this file and ask `tools/ask.py` for cards; do not re-read files it already summarises. `scripts/context_check.py` checks its size, its commit and the cards it cites.
 
-Commit: 0244aff (T3 live as 130460f); T4 is committed after this rewrite, then published
+Commit: b89ae4a (T4 deployed; this rewrite is in the commit after it, "Live (T4)")
 
 ## Where the build is
 
@@ -16,8 +16,7 @@ T4 built: four rules under which the chat's claims hold (R2.22 to R2.24) and a T
 
 ## What is next
 
-1. Publish T4: `./scripts/publish.sh`, live check, *live* entry, Live now, republish the journal, HANDOFF's commit.
-2. T5: the two searches; a report for the person.
+1. T5: the two searches; a report for the person.
 
 ## Files to reopen
 

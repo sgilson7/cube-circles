@@ -2,7 +2,7 @@
 
 Stage 9, written by the agent. `C5 Consolidate in your own words`. A fresh session starts from this file, not from memory.
 
-Commit: 130460f (deployed to https://sgilson7.github.io/cube-circles/, T3; T2 was 51757a7, T1 eeafe53).
+Commit: b89ae4a (deployed to https://sgilson7.github.io/cube-circles/, T4; T3 was 130460f, T2 51757a7, T1 eeafe53).
 
 ## What this is
 
@@ -64,7 +64,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 
 ## What passed
 
-2026-11-28, commit 130460f (T3): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`; the same browser check against https://sgilson7.github.io/cube-circles passed in three engines (build 6aafce5805ee). `./scripts/count-tests.sh`: 101 passed, 1 ignored. `break_tests.py`: 52 of 52 caught. More in `MEASUREMENTS.md`.
+2026-11-28, commit b89ae4a (T4): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`; the same browser check against https://sgilson7.github.io/cube-circles passed in three engines (build 8a1bde5c1663). `./scripts/count-tests.sh`: 108 passed, 1 ignored. `break_tests.py`: 60 of 60 caught. More in `MEASUREMENTS.md`.
 
 Tokens (`python3 tools/tokens.py`):
 
