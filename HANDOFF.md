@@ -53,6 +53,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 
 - R2.1: the browser check now allows one worker. Decide whether to keep that change here and whether Builder should carry a worker kit.
 - R2.24: under the T4 rules both claims hold, because of rules chosen for that (R2.22): founders 2.50 times their control; with required purchases the observer's best guess is right on 46% of resale money against 75% without. Read whether these are the rules you want the friends to see.
+- R2.26 (T5): the searches for the healthiest and the most concentrated economy; report https://claude.ai/artifact/E7jDg6NBWM6WZqaJvs3JiF. The rule-level winners cannot be opened from the page.
 - Rule choices left open for you: pay split equally (R2.5), violations carry no sanction (R2.6), no zero-intelligence DRI yet (R2.4).
 
 ## Mistakes so far
