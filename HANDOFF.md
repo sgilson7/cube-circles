@@ -2,7 +2,7 @@
 
 Stage 9, written by the agent. `C5 Consolidate in your own words`. A fresh session starts from this file, not from memory.
 
-Commit: 51757a7 (deployed to https://sgilson7.github.io/cube-circles/, T2; T1 was eeafe53).
+Commit: 130460f (deployed to https://sgilson7.github.io/cube-circles/, T3; T2 was 51757a7, T1 eeafe53).
 
 ## What this is
 
@@ -47,7 +47,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 
 ## The journal
 
-`../cube-circles-journal/`, published privately at https://claude.ai/artifact/6eWz6wS6uhBnDnRRCJ46qp. Newest entries: the *live* entry for T2 and *your fixes* `2026-11-28-money-rules`; republished as version 4.
+`../cube-circles-journal/`, published privately at https://claude.ai/artifact/6eWz6wS6uhBnDnRRCJ46qp. Newest entries: the *live* entry for T2 and *your fixes* `2026-11-28-money-rules`; republished as version 5 with T3's entries.
 
 ## Open for the person
 
@@ -64,7 +64,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 
 ## What passed
 
-2026-11-28, commit 51757a7 (T2): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`; the same browser check against https://sgilson7.github.io/cube-circles passed in three engines (build 04c9aa26b90d). `./scripts/count-tests.sh`: 99 passed, 1 ignored. `break_tests.py`: 49 of 49 caught. More in `MEASUREMENTS.md`.
+2026-11-28, commit 130460f (T3): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`; the same browser check against https://sgilson7.github.io/cube-circles passed in three engines (build 6aafce5805ee). `./scripts/count-tests.sh`: 101 passed, 1 ignored. `break_tests.py`: 52 of 52 caught. More in `MEASUREMENTS.md`.
 
 Tokens (`python3 tools/tokens.py`):
 
@@ -72,6 +72,7 @@ Tokens (`python3 tools/tokens.py`):
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 2026-11-28 14:46 | a2584090 | 172 | 172k (call 38) | 355k | 226k | 1 | 38.2M | 23% |
 | 2026-11-28 21:06 | a2584090 | 230 | 172k (call 38) | 358k | 207k | 2 | 46.7M | 20% |
+| 2026-11-28 21:52 | a2584090 | 273 | 172k (call 38) | 358k | 215k | 2 | 57.7M | 20% |
 
 ## The next action
 

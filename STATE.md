@@ -2,11 +2,11 @@
 
 The project's long-term memory, at most two pages. Rewrite it at each milestone (a stage boundary, a finished feature, a deploy) and before a handoff. After a compaction or in a new session, read this file and ask `tools/ask.py` for cards; do not re-read files it already summarises. `scripts/context_check.py` checks its size, its commit and the cards it cites.
 
-Commit: a2aa7cf (T2 live as 51757a7); T3 is committed after this rewrite, then published
+Commit: 130460f (T3 deployed; this rewrite is in the commit after it, "Live (T3)")
 
 ## Where the build is
 
-T3 built: holdings as shares of all money by default, a Shares / Coins switch (R2.19). Full check passed in three engines; 101 tests; 52 of 52 breaks caught. T2 (the money rules, R2.16) is live. Analyses for the person: where the money goes (https://claude.ai/artifact/XTthGcQ3E6XJcKB65r4ob3), why total money levels off (https://claude.ai/artifact/JaAHeNNicyvcEPKrjKUPUg); who ends up with it is R2.21. R2.20 corrects R2.17's founders' figures. Journal: *your fixes* `2026-11-28-shares`.
+T3 live (build 6aafce5805ee, checked against the live address in three engines; journal version 5): holdings as shares of all money by default, a Shares / Coins switch (R2.19). Full check passed in three engines; 101 tests; 52 of 52 breaks caught. T2 (the money rules, R2.16) is live. Analyses for the person: where the money goes (https://claude.ai/artifact/XTthGcQ3E6XJcKB65r4ob3), why total money levels off (https://claude.ai/artifact/JaAHeNNicyvcEPKrjKUPUg); who ends up with it is R2.21. R2.20 corrects R2.17's founders' figures. Journal: *your fixes* `2026-11-28-shares`.
 
 ## Decisions in force
 
@@ -17,8 +17,8 @@ T3 built: holdings as shares of all money by default, a Shares / Coins switch (R
 
 ## What is next
 
-1. Publish T3: `./scripts/publish.sh`, `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py`, a *live* entry, Live now, republish the journal, HANDOFF's commit and what passed.
-2. The person's reading of R2.17 and R2.21; new requests become T4 onwards.
+1. The person's reading of R2.17 and R2.21; new requests become T4 onwards.
+2. To redeploy: commit, `./scripts/publish.sh`, `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py`, a *live* entry, Live now, republish the journal.
 
 ## Files to reopen
 
