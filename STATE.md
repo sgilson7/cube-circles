@@ -2,26 +2,27 @@
 
 The project's long-term memory, at most two pages. Rewrite it at each milestone (a stage boundary, a finished feature, a deploy) and before a handoff. After a compaction or in a new session, read this file and ask `tools/ask.py` for cards; do not re-read files it already summarises. `scripts/context_check.py` checks its size, its commit and the cards it cites.
 
-Commit: eeafe53 (deployed; this rewrite is in the commit after it, "Live (T1)")
+Commit: 032c1d5 (T2 built; this rewrite is in the commit after it, then published)
 
 ## Where the build is
 
-T1 done and live: https://sgilson7.github.io/cube-circles/ from `sgilson7/cube-circles` (gh-pages, build 7a02ce15fac7). Full check and the live browser check passed in three engines; 95 tests; 45 of 45 breaks caught. Journal: First build page, *live* entry, Live now, republished (version 3). Waiting on the person: R2.1, and their friends' first use.
+T2 built: the three money rules (R2.16), switches `plan_output`, `smooth_price`, `market_rounds` in `Params`, on by default. Full check passed in three engines; 99 tests; 49 of 49 breaks caught. Twenty-year measurements in `MEASUREMENTS.md` (T1 rules against T2 rules, 8 seeds). Being published to GitHub Pages; T1's deploy was eeafe53. Report for the person: https://claude.ai/artifact/XTthGcQ3E6XJcKB65r4ob3. Journal: *your fixes* entry `2026-11-28-money-rules`.
 
 ## Decisions in force
 
-- CC-Q1..Q6 all A; rules 26 to 33 in `CLAUDE.md`; `DESIGN.md` as built, departures in `SECOND-ORDER.md` R2.1 to R2.14.
-- R2.1: the browser check allows exactly one worker, `worker.js` (person row).
+- CC-Q1..Q6 all A; rules 26 to 33 in `CLAUDE.md`; `DESIGN.md` as built (T2 notes in The week, steps 2, 6, 10), departures in `SECOND-ORDER.md` R2.1 to R2.18.
+- R2.1 and R2.17 are the person's: the one-worker check; whether the group wants a world where the chat's claims hold.
 - Screenshots: WebKit with `caret="initial"` (R1.3, R2.2); wait on `body[data-week=...]`, not `wait_for_function` (CSP).
 
 ## What is next
 
-1. The person's reading of R2.1 and the defaults (HANDOFF.md, The next action); new requests become T2 onwards.
-2. To redeploy: commit, `./scripts/publish.sh`, `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py`, a *live* entry, Live now, republish the journal.
+1. After the publish: live check (`BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py`), a *live* entry, Live now, republish the journal.
+2. The person's reading of R2.17; new requests become T3 onwards.
 
 ## Files to reopen
 
-- `crates/core/src/api.rs` (Session, `apply` holds every action), `crates/core/src/view.rs` (one fn per tab), `crates/core/src/econ.rs` (`World::step`).
+- `crates/core/src/econ.rs`: `Params` (T2 switches), `price_step`, `World::step` step 2, `outside_market`.
+- `crates/core/src/api.rs` (Session, `apply`), `crates/core/src/view.rs` (one fn per tab).
 - `tests/browser/interactions.py`, `tests/breaks.json`.
 
 ## Cards the next session needs
