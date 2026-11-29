@@ -23,6 +23,7 @@ The state measured rather than recalled, so later changes can be compared with i
 | Breaks caught, T3 | `python3 scripts/break_tests.py` | 52 of 52 | 2026-11-28 |
 | The claims under T4 rules | scratch programs over `tool_core`, 8 seeds, years 16 to 20 | founders 0.447% against 0.186% (2.50 times, at least 2.05); resale best guess 46.4% with required purchases against 75.4% without (chance 31.5%); placed right 45.7% against 81.2%; degree of anonymity 68.8% against 53.2%; Gini 0.129; materials 42.5% | 2026-11-28 |
 | Breaks caught, T4 | `python3 scripts/break_tests.py` | 60 of 60, after two rows were pointed at rewritten lines | 2026-11-28 |
+| Searches for health and concentration (T5) | scratch search over `tool_core` at b89ae4a, 9 seeds for each winner, 20 years | health 0.50 default, 0.51-0.52 page settings, 0.93 rule settings; richest 1% share 2.1% default, 2.8-4.0% page settings, 58-62% rule settings (R2.26) | 2026-11-28 |
 
 ## Not measured
 
