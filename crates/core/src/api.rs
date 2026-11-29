@@ -603,8 +603,7 @@ impl Session {
             ("max_opened", MAX_OPENED.to_string()),
             ("visibility_step", view::pct(p.visibility_step)),
             ("visibility_sources", p.visibility_sources.to_string()),
-            ("sell_high", view::pct(p.sell_high)),
-            ("sell_low", view::pct(p.sell_low)),
+            ("sell_target", view::pct(p.sell_target)),
             ("price_step", view::pct(p.price_up)),
         ];
         self.glossary

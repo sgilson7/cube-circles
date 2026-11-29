@@ -15,6 +15,9 @@ The state measured rather than recalled, so later changes can be compared with i
 | A decade, three runs | `cargo test` timing of `views.rs` (debug, 1,040 weeks x 3 runs) | 3.8 s in a debug build; the page replays a jump in the release WebAssembly | 2026-11-28 |
 | Long-run economy | the probe, seeds 1 and 2, week 520 | about 2.04 million coins in and 1.72 million to materials a week; circle wealth 3,400 to 37,000, median 7,300; prices 50 to 78; about 650 of 1,688 required purchases violated a week; largest stock 83 against a bound of 2,160 | 2026-11-28 |
 | Founders and observer | the page, seed "cube", week 120 | founders' share 1.01% against 0.33% for the same circle without founders (average 0.20%); observer's optional-resale score about 45% with required purchases, about 98% without | 2026-11-28 |
+| Where the money goes, T1 rules | scratch program over `tool_core`, seeds cube, pizza, 1 to 6, years 16 to 20 of 20 | materials 85% of customer money, pay 15%; 2.04 million of 4.10 million budget spent a week; median price 62; 44% of required purchases failed; Gini 0.32; founders 0.78% against 0.15%; observer 53% against 96% | 2026-11-28 |
+| Where the money goes, T2 rules | the same program and seeds | materials 47%, pay 53%; 4.07 million spent a week; median price 112; no failed required purchases; Gini 0.07; founders 0.28% against 0.16%; observer 99.8% against 97.6% | 2026-11-28 |
+| Breaks caught, T2 | `python3 scripts/break_tests.py` | 49 of 49, after two rows were pointed at rewritten lines | 2026-11-28 |
 
 ## Not measured
 

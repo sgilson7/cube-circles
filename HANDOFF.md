@@ -22,7 +22,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 | Where | What |
 | --- | --- |
 | `crates/core/src/layout.rs` | circle numbering, cube edges, rotation, the week's links |
-| `crates/core/src/econ.rs` | `Params`, `World::step` (the week, steps 1 to 10), bounds |
+| `crates/core/src/econ.rs` | `Params`, `World::step` (the week, steps 1 to 10), bounds; the T2 rules are the switches `plan_output`, `smooth_price`, `market_rounds` (R2.16) |
 | `crates/core/src/observer.rs` | the observer's rebuild and scores |
 | `crates/core/src/stats.rs` | Gini, shares, kurtosis, autocorrelation, the random-exchange run |
 | `crates/core/src/api.rs` | `Session`: three runs, the observer series, every `act` name |
@@ -34,7 +34,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 ## Commands
 
 - `cargo test` (all green), `./scripts/quick-check.sh` while iterating, `./scripts/check.sh` before a publish (`BUILDER CHECK PASSED`).
-- `python3 scripts/break_tests.py`: `45 of 45 breaks caught`.
+- `python3 scripts/break_tests.py`: `49 of 49 breaks caught`.
 - `cargo test -p tool_core --release --test probe -- --ignored --nocapture`: a decade's numbers for two seeds, for tuning.
 - `./scripts/publish.sh`, then `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles python3 tests/browser/check.py`.
 
@@ -52,6 +52,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 ## Open for the person
 
 - R2.1: the browser check now allows one worker. Decide whether to keep that change here and whether Builder should carry a worker kit.
+- R2.17: under the T2 rules both of the chat's claims mostly vanish (founders 0.28% against 0.16%; the observer places 99.8% of resale money right). Decide whether the group wants a world where they hold.
 - Rule choices left open for you: pay split equally (R2.5), violations carry no sanction (R2.6), no zero-intelligence DRI yet (R2.4).
 
 ## Mistakes so far
@@ -59,6 +60,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 - Drawing: an isometric view put two cube corners on one point (R2.8); now a cabinet view with a test.
 - Tests: a bound test that a spoilage break could not fail (R2.14); the break is now unlimited production, and the finding is recorded.
 - Tuning: a starting cash that made every chart open with a crash (R2.3).
+- Rules: the T1 world was starved, with materials taking 85% of customer money (R2.15); found only when a friend asked after twenty years were run. The headline claims rested on it (R2.17).
 
 ## What passed
 
@@ -72,4 +74,4 @@ Tokens (`python3 tools/tokens.py`):
 
 ## The next action
 
-Read the Founders and Observer tabs with a few seeds and decide whether the defaults (founders +40% skill, 10 units a required purchase) are the world you want your friends to see.
+Read R2.17 and decide whether the group wants a world where the founders' bet and the hiding claim hold; if so, which cash pressure to bring back is the next rule question.

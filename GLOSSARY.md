@@ -94,7 +94,7 @@ The number or word a world grows from. The same seed gives the same history ever
 
 ### Sell-through
 
-The share of a circle's stock that outside customers bought last week. Above {sell_high} the price rises by {price_step}; below {sell_low} it falls.
+The share of a circle's stock that outside customers bought last week. Above {sell_target} the price rises and below it the price falls, further the further it is, by at most {price_step} a week.
 
 ### Tier
 

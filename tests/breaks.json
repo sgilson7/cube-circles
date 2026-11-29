@@ -107,8 +107,8 @@
   {
     "name": "outside customers spend only the budget",
     "file": "crates/core/src/econ.rs",
-    "find": "let spend = split(p.budget, &weights);",
-    "replace": "let spend = split(p.budget * 2, &weights);",
+    "find": "let mut left = p.budget;",
+    "replace": "let mut left = p.budget * 2;",
     "test": "with_ample_stock_a_cube_spends_its_budget_and_no_more"
   },
   {
@@ -156,8 +156,8 @@
   {
     "name": "production limited by cash keeps goods and money bounded over a decade",
     "file": "crates/core/src/econ.rs",
-    "find": "let units = p.output.min(self.cash[c] / self.cost[c]);",
-    "replace": "let units = p.output * 40;",
+    "find": "let mut units = p.output.min(self.cash[c] / self.cost[c]);",
+    "replace": "let mut units = p.output * 40;",
     "test": "money_and_goods_stay_below_the_stated_bounds_for_a_decade"
   },
   {
@@ -313,5 +313,33 @@
     "find": "+ (2 * y - 1) * s * 45 / 200,",
     "replace": "+ 0,",
     "test": "the_drawn_cube_puts_top_corners_above_and_no_two_corners_together"
+  },
+  {
+    "name": "prices move only past the old thresholds",
+    "file": "crates/core/src/econ.rs",
+    "find": "if p.smooth_price {",
+    "replace": "if false {",
+    "test": "a_price_moves_with_any_sell_through"
+  },
+  {
+    "name": "a circle makes all its cash covers",
+    "file": "crates/core/src/econ.rs",
+    "find": "units = units.min(plan.max(0));",
+    "replace": "units = units.min(p.output);",
+    "test": "a_circle_makes_what_it_expects_to_sell"
+  },
+  {
+    "name": "sales to customers are not counted for the plan",
+    "file": "crates/core/src/econ.rs",
+    "find": "self.moved[c] += take;",
+    "replace": "self.moved[c] += 0;",
+    "test": "units_moved_count_own_product_sold_to_customers_and_circles"
+  },
+  {
+    "name": "money for a sold-out offer is left unspent",
+    "file": "crates/core/src/econ.rs",
+    "find": "for _ in 0..1 + p.market_rounds.max(0) {",
+    "replace": "for _ in 0..1 {",
+    "test": "customers_spend_what_a_sold_out_offer_cannot_take"
   }
 ]

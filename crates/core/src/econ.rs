@@ -42,6 +42,13 @@ pub struct Params {
     pub start_cash: i64,
     /// Units a circle can make in a week.
     pub output: i64,
+    /// Whether a circle makes what it expects to sell (T2): last week's
+    /// units of its own product sold (to customers or circles), raised by
+    /// `plan_margin` permille, plus `plan_floor`, less the stock it still
+    /// holds. Off: as much as its cash covers.
+    pub plan_output: bool,
+    pub plan_margin: i64,
+    pub plan_floor: i64,
     /// Cost of a unit for a circle of skill 1000; a circle pays
     /// `base_cost * 1000 / quality`, rounded up.
     pub base_cost: i64,
@@ -56,6 +63,10 @@ pub struct Params {
     pub optional_share: i64,
     /// Each cube's outside customers spend this much a week.
     pub budget: i64,
+    /// Further rounds in which outside customers spend what sold-out
+    /// offers could not take on the offers that still have stock (T2); 0
+    /// leaves it unspent.
+    pub market_rounds: i64,
     /// A variant this far from the customers' taste or further gets the
     /// floor appeal.
     pub radius: i64,
@@ -81,6 +92,13 @@ pub struct Params {
     pub price_down: i64,
     pub sell_high: i64,
     pub sell_low: i64,
+    /// Whether a price moves with any sell-through (T2): by
+    /// `(sell-through - sell_target) x price_gain / 1000` permille, at most
+    /// `price_up` up or `price_down` down. Off: up above `sell_high`, down
+    /// below `sell_low`, else held.
+    pub smooth_price: bool,
+    pub sell_target: i64,
+    pub price_gain: i64,
     /// Largest random slip of a price for a DRI of skill 600, permille.
     pub slip: i64,
     pub price_start: i64,
@@ -99,12 +117,16 @@ impl Params {
             layout,
             start_cash: 8_000,
             output: 80,
+            plan_output: true,
+            plan_margin: 200,
+            plan_floor: 10,
             base_cost: 50,
             required_units: 10,
             required: true,
             optional_units: 10,
             optional_share: 200,
             budget: 64_000,
+            market_rounds: 3,
             radius: 400,
             appeal_floor: 300,
             band: 200,
@@ -120,6 +142,9 @@ impl Params {
             price_down: 50,
             sell_high: 900,
             sell_low: 500,
+            smooth_price: true,
+            sell_target: 800,
+            price_gain: 250,
             slip: 30,
             price_start: 100,
             price_max: 400,
@@ -297,6 +322,9 @@ pub struct World {
     pub variant: Vec<i64>,
     pub sold: Vec<i64>,
     pub offered: Vec<i64>,
+    /// Units of each circle's own product sold this week, to customers or
+    /// to other circles; next week's plan starts from it.
+    pub moved: Vec<i64>,
     pub visibility: Vec<i64>,
     pub revenue_week: Vec<i64>,
     pub spent_week: Vec<i64>,
@@ -362,10 +390,21 @@ pub fn lower_median(values: &[i64]) -> i64 {
 }
 
 /// The next week's price from this week's sell-through (permille), before
-/// the slip: up a step when nearly everything sold, down a step when under
-/// half did, else held. A step is at least one coin.
+/// the slip. With `smooth_price`, it moves in proportion to how far the
+/// sell-through is from the target, within the largest steps. Without it,
+/// up a step when nearly everything sold, down a step when under half did,
+/// else held. A move is at least one coin.
 pub fn price_step(price: i64, sell_through: i64, p: &Params) -> i64 {
-    if sell_through >= p.sell_high {
+    if p.smooth_price {
+        let permille =
+            ((sell_through - p.sell_target) * p.price_gain / 1000).clamp(-p.price_down, p.price_up);
+        let change = price * permille / 1000;
+        if change == 0 {
+            price + permille.signum()
+        } else {
+            price + change
+        }
+    } else if sell_through >= p.sell_high {
         price + (price * p.price_up / 1000).max(1)
     } else if sell_through < p.sell_low {
         price - (price * p.price_down / 1000).max(1)
@@ -442,6 +481,7 @@ impl World {
             variant,
             sold: vec![0; circles],
             offered: vec![0; circles],
+            moved: vec![params.output; circles],
             visibility: vec![1000; circles],
             revenue_week: vec![0; circles],
             spent_week: vec![0; circles],
@@ -537,13 +577,18 @@ impl World {
         self.revenue_week = vec![0; circles];
         self.spent_week = vec![0; circles];
         let mut produced_cost = vec![0i64; circles];
+        let last_moved = std::mem::replace(&mut self.moved, vec![0; circles]);
 
         // 1. Rotate: this week's links follow the contact circles and cubes.
         self.links = l.links(w);
 
         // 2. Produce what cash covers.
         for c in 0..circles {
-            let units = p.output.min(self.cash[c] / self.cost[c]);
+            let mut units = p.output.min(self.cash[c] / self.cost[c]);
+            if p.plan_output {
+                let plan = last_moved[c] * (1000 + p.plan_margin) / 1000 + p.plan_floor - self.own[c];
+                units = units.min(plan.max(0));
+            }
             if units > 0 {
                 let amount = units * self.cost[c];
                 self.cash[c] -= amount;
@@ -752,6 +797,7 @@ impl World {
             self.cash[b] -= amount;
             self.cash[s] += amount;
             self.own[s] -= units;
+            self.moved[s] += units;
             add_lot(&mut self.lots[b], seller, units);
             self.revenue_week[s] += amount;
             self.spent_week[b] += amount;
@@ -817,6 +863,7 @@ impl World {
             self.cash[c] -= amount;
             self.cash[s] += amount;
             self.own[s] -= units;
+            self.moved[s] += units;
             add_lot(&mut self.lots[c], n, units);
             self.revenue_week[s] += amount;
             self.spent_week[c] += amount;
@@ -870,15 +917,43 @@ impl World {
             .iter()
             .map(|&(c, s, _, _)| self.appeal_in_cube(s, cube) * self.visibility[c] / self.price[c])
             .collect();
-        let spend = split(p.budget, &weights);
-        for (i, &(c, source, units, lot)) in offers.iter().enumerate() {
-            let take = units.min(spend[i] / self.price[c]);
+        // The budget is shared by weight; what an offer cannot take (it
+        // sold out) is shared again over the offers with stock left, for
+        // `market_rounds` more rounds. What is left after that is unspent.
+        let mut left_units: Vec<i64> = offers.iter().map(|o| o.2).collect();
+        let mut took = vec![0i64; offers.len()];
+        let mut left = p.budget;
+        for _ in 0..1 + p.market_rounds.max(0) {
+            let live: Vec<i64> = (0..offers.len())
+                .map(|i| if left_units[i] > 0 { weights[i] } else { 0 })
+                .collect();
+            let spend = split(left, &live);
+            let mut spent = 0;
+            for i in 0..offers.len() {
+                let c = offers[i].0;
+                let take = left_units[i].min(spend[i] / self.price[c]);
+                if take > 0 {
+                    left_units[i] -= take;
+                    took[i] += take;
+                    spent += take * self.price[c];
+                }
+            }
+            left -= spent;
+            if spent == 0 {
+                break;
+            }
+        }
+        for (i, &(c, source, _, lot)) in offers.iter().enumerate() {
+            let take = took[i];
             if take <= 0 {
                 continue;
             }
             let amount = take * self.price[c];
             match lot {
-                None => self.own[c] -= take,
+                None => {
+                    self.own[c] -= take;
+                    self.moved[c] += take;
+                }
                 Some(j) => self.lots[c][j].units -= take,
             }
             self.cash[c] += amount;
@@ -974,7 +1049,8 @@ mod tests {
 
     #[test]
     fn price_steps_up_down_or_holds_by_sell_through() {
-        let p = small();
+        let mut p = small();
+        p.smooth_price = false;
         // 95% sold: 100 + 5% = 105
         assert_eq!(price_step(100, 950, &p), 105);
         // 40% sold: 100 - 5% = 95
@@ -983,6 +1059,105 @@ mod tests {
         assert_eq!(price_step(100, 700, &p), 100);
         // a step is at least a coin: 10 x 5% = 0.5, so 11
         assert_eq!(price_step(10, 1000, &p), 11);
+    }
+
+    #[test]
+    fn a_price_moves_with_any_sell_through() {
+        let p = small();
+        // target 800, gain 250: all sold is 200 over, 200 x 250 / 1000 = 50
+        // permille, so 100 + 5 = 105
+        assert_eq!(price_step(100, 1000, &p), 105);
+        // 642 sold: 158 under, 158 x 250 / 1000 = 39 permille (39.5 cut),
+        // 100 x 39 / 1000 = 3 coins (3.9 cut), so 97
+        assert_eq!(price_step(100, 642, &p), 97);
+        // on the target: held
+        assert_eq!(price_step(100, 800, &p), 100);
+        // nothing sold: 800 x 250 / 1000 = 200, held to the largest step, 50
+        assert_eq!(price_step(100, 0, &p), 95);
+        // 840 sold: 10 permille of 100 is one coin up
+        assert_eq!(price_step(100, 840, &p), 101);
+        // 10 permille of 10 is no coin; a move is at least one
+        assert_eq!(price_step(10, 840, &p), 11);
+    }
+
+    #[test]
+    fn a_circle_makes_what_it_expects_to_sell() {
+        let mut w = World::new(small(), 2, true);
+        // last week 30 of its own units sold, and 6 are left on the shelf:
+        // 30 x 1.2 + 10 - 6 = 40
+        w.moved[0] = 30;
+        w.own[0] = 6;
+        w.cash[0] = 100_000;
+        w.step();
+        let made: Vec<i64> = w
+            .txs
+            .back()
+            .unwrap()
+            .iter()
+            .filter(|t| t.kind == Kind::Production && t.from == 0)
+            .map(|t| t.units)
+            .collect();
+        assert_eq!(made, vec![40]);
+        // with planning off it makes the full 80
+        let mut p = small();
+        p.plan_output = false;
+        let mut w = World::new(p, 2, true);
+        w.moved[0] = 30;
+        w.own[0] = 6;
+        w.cash[0] = 100_000;
+        w.step();
+        let made: i64 = w
+            .txs
+            .back()
+            .unwrap()
+            .iter()
+            .filter(|t| t.kind == Kind::Production && t.from == 0)
+            .map(|t| t.units)
+            .sum();
+        assert_eq!(made, 80);
+    }
+
+    #[test]
+    fn units_moved_count_own_product_sold_to_customers_and_circles() {
+        let mut w = World::new(small(), 9, true);
+        for _ in 0..3 {
+            w.step();
+        }
+        let mut sold = vec![0i64; 512];
+        for t in w.txs.back().unwrap() {
+            match t.kind {
+                Kind::Required | Kind::Optional => sold[t.to as usize] += t.units,
+                Kind::Outside if t.source == t.to => sold[t.to as usize] += t.units,
+                _ => {}
+            }
+        }
+        assert!(sold.iter().sum::<i64>() > 0);
+        assert_eq!(w.moved, sold);
+    }
+
+    #[test]
+    fn customers_spend_what_a_sold_out_offer_cannot_take() {
+        // two circles alike in every way the customers weigh; one has 5
+        // units, the other plenty. Each is offered half the budget, 32,000.
+        let setup = |rounds: i64| {
+            let mut p = small();
+            p.market_rounds = rounds;
+            let mut w = World::new(p, 4, true);
+            for c in 0..2 {
+                w.quality[c] = 1000;
+                w.variant[c] = w.taste[0];
+                w.price[c] = 100;
+            }
+            w.own[0] = 5;
+            w.own[1] = 10_000;
+            let mut t = Totals::default();
+            w.outside_market(0, 0, &mut Vec::new(), &mut t);
+            (t.outside_in, w.sold[0], w.sold[1])
+        };
+        // no further rounds: 5 x 100 + 32,000, and 31,500 unspent
+        assert_eq!(setup(0), (32_500, 5, 320));
+        // one more round: the 31,500 goes to the circle with stock, 315 more
+        assert_eq!(setup(3), (64_000, 5, 635));
     }
 
     #[test]
