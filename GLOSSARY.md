@@ -96,6 +96,10 @@ The number or word a world grows from. The same seed gives the same history ever
 
 The share of a circle's stock that outside customers bought last week. Above {sell_target} the price rises and below it the price falls, further the further it is, by at most {price_step} a week.
 
+### Share of all money
+
+A holding as a part of all the money in its run: every circle's cash and every person's savings together. The total is set by the rules' numbers, so a share means the same from world to world.
+
 ### Tier
 
 A fifth of the places of one level ranked by wealth: one is the richest fifth, five the poorest.

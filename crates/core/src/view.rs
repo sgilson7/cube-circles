@@ -414,6 +414,7 @@ impl Session {
     fn show_measure(&self, metric: Metric, v: i64) -> String {
         match metric {
             Metric::Growth => pct(v),
+            Metric::Wealth => self.held(v),
             _ => money(v),
         }
     }
@@ -617,6 +618,51 @@ impl Session {
             .map(|row| circles.iter().map(|&c| row[c as usize] as i64).sum())
             .collect()
     }
+
+    /// A holding of the main run, in coins or as a share of all its money
+    /// (T3).
+    pub fn held(&self, v: i64) -> String {
+        if self.view.shares {
+            share_text(millionths(v, self.main.money_held()))
+        } else {
+            money(v)
+        }
+    }
+
+    /// A chart of holdings: in coins, or each week as millionths of that
+    /// week's money in the series' own run, with the axis read as shares
+    /// (T3). `totals[i]` is that money, week by week, for series `i`.
+    fn held_chart(&self, series: &[(Vec<i64>, &str, String)], totals: &[Vec<i64>], title: String) -> Figure {
+        if !self.view.shares {
+            return self.chart(series, title, false);
+        }
+        let shares: Vec<(Vec<i64>, &str, String)> = series
+            .iter()
+            .zip(totals)
+            .map(|((v, cls, name), t)| {
+                let s = v.iter().zip(t).map(|(&x, &w)| millionths(x, w)).collect();
+                (s, *cls, name.clone())
+            })
+            .collect();
+        let mut f = self.chart(&shares, title, false);
+        let (lo, hi) = chart_range(&shares);
+        let mut ends = f.shapes.iter_mut().filter(|sh| sh.cls == "axis-label end");
+        if let Some(top) = ends.next() {
+            top.text = share_text(hi);
+        }
+        if let Some(bottom) = ends.next() {
+            bottom.text = share_text(lo);
+        }
+        f
+    }
+
+    /// Each week's money held in a run (the sum of circle wealth).
+    fn money_series(w: &World) -> Vec<i64> {
+        w.wealth
+            .iter()
+            .map(|row| row.iter().map(|&v| v as i64).sum())
+            .collect()
+    }
 }
 
 // ------------------------------------------------------------------ the ui
@@ -661,6 +707,14 @@ pub fn ui(s: &Session) -> Ui {
     let mut new_seed = s.action("seed.random", "", "control.newseed");
     new_seed.random = true;
     controls.push(new_seed);
+    for (value, key, on) in [
+        ("shares", "control.shares", true),
+        ("coins", "control.coins", false),
+    ] {
+        let mut a = s.action("units", value, key);
+        a.current = s.view.shares == on;
+        controls.push(a);
+    }
     let fields = vec![
         Field {
             name: "jump".into(),
@@ -1026,7 +1080,7 @@ fn cube_map(s: &Session, k: u32, tiers: &Tiers) -> Figure {
         shapes.push(label(
             lx,
             y + c.label_gap - 2,
-            money(s.main.wealth_of(ci)),
+            s.held(s.main.wealth_of(ci)),
             &format!("{cls} small"),
         ));
     }
@@ -1089,7 +1143,7 @@ fn circle_map(s: &Session, ci: u32, tiers: &Tiers) -> Figure {
         shapes.push(label(
             x,
             y + c.circle_node_r + c.label_gap * 2,
-            money(w.savings[p as usize]),
+            s.held(w.savings[p as usize]),
             "place-label small",
         ));
     }
@@ -1107,10 +1161,13 @@ fn person_map(s: &Session, p: u32) -> Figure {
         .iter()
         .map(|row| row[p as usize] as i64)
         .collect();
-    let mut f = s.chart(
+    // the money held in each of the kept weeks, for shares
+    let all = Session::money_series(&s.main);
+    let kept = all[all.len() - series.len().min(all.len())..].to_vec();
+    let mut f = s.held_chart(
         &[(series, "s-main", s.text("chart.savings"))],
+        &[kept],
         fill(&s.text("map.person"), &[("person", s.person_name(p))]),
-        false,
     );
     // the chart's own week numbers count from the start of the kept window
     if let Some(first) = f
@@ -1171,7 +1228,7 @@ fn rank_table(s: &Session, level: RankLevel, ids: &[u32], tiers: &Tiers) -> Tabl
                     (i + 1).to_string(),
                     name,
                     s.tier_label(tier),
-                    money(wealth),
+                    s.held(wealth),
                     money(s.measure(&circles, Metric::Revenue)),
                     money(s.measure(&circles, Metric::Profit)),
                     pct(s.measure(&circles, Metric::Growth)),
@@ -1292,7 +1349,7 @@ fn ring_panels(s: &Session, r: u32, tiers: &Tiers) -> Vec<Panel> {
                         ],
                     ),
                 ),
-                s.kv("kv.wealth", money(s.measure(&circles, Metric::Wealth))),
+                s.kv("kv.wealth", s.held(s.measure(&circles, Metric::Wealth))),
                 s.kv("kv.revenue4", money(s.measure(&circles, Metric::Revenue))),
                 s.kv("kv.profit4", money(s.measure(&circles, Metric::Profit))),
                 s.kv("kv.growth13", pct(s.measure(&circles, Metric::Growth))),
@@ -1309,10 +1366,10 @@ fn ring_panels(s: &Session, r: u32, tiers: &Tiers) -> Vec<Panel> {
         Panel {
             id: "wealth".into(),
             heading: s.text("panel.wealthchart"),
-            figure: Some(s.chart(
+            figure: Some(s.held_chart(
                 &[(s.wealth_series(&circles), "s-main", s.text("chart.wealth"))],
+                &[Session::money_series(&s.main)],
                 s.text("panel.wealthchart"),
-                false,
             )),
             ..Panel::default()
         },
@@ -1352,7 +1409,7 @@ fn cube_panels(s: &Session, k: u32, tiers: &Tiers) -> Vec<Panel> {
                         ],
                     ),
                 ),
-                s.kv("kv.wealth", money(s.measure(&circles, Metric::Wealth))),
+                s.kv("kv.wealth", s.held(s.measure(&circles, Metric::Wealth))),
                 s.kv("kv.revenue4", money(s.measure(&circles, Metric::Revenue))),
                 s.kv("kv.growth13", pct(s.measure(&circles, Metric::Growth))),
                 s.kv("kv.mainproduct", money(w.main_product[ki])),
@@ -1378,10 +1435,10 @@ fn cube_panels(s: &Session, k: u32, tiers: &Tiers) -> Vec<Panel> {
         Panel {
             id: "wealth".into(),
             heading: s.text("panel.wealthchart"),
-            figure: Some(s.chart(
+            figure: Some(s.held_chart(
                 &[(s.wealth_series(&circles), "s-main", s.text("chart.wealth"))],
+                &[Session::money_series(&s.main)],
                 s.text("panel.wealthchart"),
-                false,
             )),
             ..Panel::default()
         },
@@ -1432,9 +1489,9 @@ fn circle_panels(s: &Session, ci: u32, tiers: &Tiers) -> Vec<Panel> {
             ),
         ),
         s.kv("kv.dri", dri),
-        s.kv("kv.wealth", money(w.wealth_of(ci))),
-        s.kv("kv.cash", money(w.cash[i])),
-        s.kv("kv.savings", money(savings)),
+        s.kv("kv.wealth", s.held(w.wealth_of(ci))),
+        s.kv("kv.cash", s.held(w.cash[i])),
+        s.kv("kv.savings", s.held(savings)),
         s.kv("kv.price", money(w.price[i])),
         s.kv("kv.cost", money(w.cost[i])),
         s.kv("kv.reference", money(w.reference[k])),
@@ -1492,7 +1549,7 @@ fn circle_panels(s: &Session, ci: u32, tiers: &Tiers) -> Vec<Panel> {
                         s.person_name(p),
                         role,
                         money(w.skill[p as usize]),
-                        money(w.savings[p as usize]),
+                        s.held(w.savings[p as usize]),
                         money(w.paid_last[p as usize]),
                     ],
                     act: act("look", format!("person:{p}")),
@@ -1581,13 +1638,13 @@ fn circle_panels(s: &Session, ci: u32, tiers: &Tiers) -> Vec<Panel> {
         Panel {
             id: "wealth".into(),
             heading: s.text("panel.wealthchart"),
-            figure: Some(s.chart(
+            figure: Some(s.held_chart(
                 &[
                     (s.wealth_series(&[ci]), "s-main", s.text("chart.thisrun")),
                     (control_series, "s-control", s.text("chart.control")),
                 ],
+                &[Session::money_series(&s.main), Session::money_series(&s.control)],
                 s.text("panel.wealthchart"),
-                false,
             )),
             ..Panel::default()
         },
@@ -1621,7 +1678,7 @@ fn person_panels(s: &Session, p: u32, tiers: &Tiers) -> Vec<Panel> {
                 ),
             ),
             s.kv("kv.skill", money(w.skill[p as usize])),
-            s.kv("kv.personsavings", money(w.savings[p as usize])),
+            s.kv("kv.personsavings", s.held(w.savings[p as usize])),
             s.kv("kv.pay", money(w.paid_last[p as usize])),
             s.kv(
                 "kv.nextdri",
@@ -2027,6 +2084,41 @@ fn founders(s: &Session) -> Vec<Panel> {
     ]
 }
 
+/// Millionths as a percentage to three significant figures, with at most
+/// four decimal places: 123,456 is 12.3%, 1,950 is 0.195%, 47 is 0.0047%.
+pub fn share_text(millionths: i64) -> String {
+    let sign = if millionths < 0 { "-" } else { "" };
+    let a = millionths.abs();
+    // millionths are ten-thousandths of a percent
+    let places: u32 = if a >= 100_000 {
+        1
+    } else if a >= 10_000 {
+        2
+    } else if a >= 1_000 {
+        3
+    } else {
+        4
+    };
+    let unit = 10_i64.pow(4 - places);
+    let v = (a + unit / 2) / unit;
+    let scale = 10_i64.pow(places);
+    format!(
+        "{sign}{}.{:0width$}%",
+        v / scale,
+        v % scale,
+        width = places as usize
+    )
+}
+
+/// `part` as millionths of `whole` (0 when the whole is 0).
+pub fn millionths(part: i64, whole: i64) -> i64 {
+    if whole <= 0 {
+        0
+    } else {
+        part * 1_000_000 / whole
+    }
+}
+
 /// Thousandths of a permille (millionths) as a percentage with two places.
 fn pct_fine(v: i64) -> String {
     let a = v.abs() / 100;
@@ -2418,6 +2510,7 @@ fn about(s: &Session) -> Vec<Panel> {
                 s.text("about.how"),
                 s.text("about.credit"),
                 s.text("about.share"),
+                s.text("about.shares"),
             ],
             ..Panel::default()
         },
@@ -2460,6 +2553,22 @@ mod tests {
         assert_eq!(decimal(-1250), "-1.25");
         assert_eq!(pct_fine(1953), "0.19%");
         assert_eq!(ratio(5000, 2000), "2.50×");
+    }
+
+    #[test]
+    fn shares_are_written_to_three_figures() {
+        // 123,456 millionths is 12.3456%: three figures, 12.3%
+        assert_eq!(share_text(123_456), "12.3%");
+        // 19,530 is 1.953%: 1.95%
+        assert_eq!(share_text(19_530), "1.95%");
+        // 1,955 is 0.1955%: rounded half up to 0.196%
+        assert_eq!(share_text(1_955), "0.196%");
+        // 47 is 0.0047%, the finest a millionth allows
+        assert_eq!(share_text(47), "0.0047%");
+        assert_eq!(share_text(1_000_000), "100.0%");
+        // one circle of 512 with equal money: 1,000,000 / 512 = 1,953
+        assert_eq!(millionths(8_000, 4_096_000), 1_953);
+        assert_eq!(millionths(5, 0), 0);
     }
 
     #[test]

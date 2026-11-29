@@ -276,5 +276,8 @@
   "health.prices.value": "{n} in {weeks} weeks",
   "health.trade": "Units sold to outside customers this week",
   "health.of": "{a} of {b}",
-  "note.lots.none": "None held at the end of this week: outside customers bought it or it spoiled."
+  "note.lots.none": "None held at the end of this week: outside customers bought it or it spoiled.",
+  "control.shares": "Shares",
+  "control.coins": "Coins",
+  "about.shares": "Wealth, cash and savings show as a share of all money in the run. The total itself comes from the rules' numbers, such as the customers' budget, so shares are what to compare; choose Coins to see the amounts. Revenue, profit and payments stay in coins."
 }

@@ -26,7 +26,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 | `crates/core/src/observer.rs` | the observer's rebuild and scores |
 | `crates/core/src/stats.rs` | Gini, shares, kurtosis, autocorrelation, the random-exchange run |
 | `crates/core/src/api.rs` | `Session`: three runs, the observer series, every `act` name |
-| `crates/core/src/view.rs` | the `Ui`: controls, tabs, map draw lists, panels, charts |
+| `crates/core/src/view.rs` | the `Ui`: controls, tabs, map draw lists, panels, charts; `Session::held` and `held_chart` show holdings as shares or coins (T3) |
 | `crates/shim/src/lib.rs` | `Sim { new, act }` |
 | `web/worker.js`, `web/app.js` | the play loop in the worker; the page draws the `Ui` |
 | `data/strings.json`, `data/ui.json` | words; sizes, speeds, rows a page, last week |
@@ -34,7 +34,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 ## Commands
 
 - `cargo test` (all green), `./scripts/quick-check.sh` while iterating, `./scripts/check.sh` before a publish (`BUILDER CHECK PASSED`).
-- `python3 scripts/break_tests.py`: `49 of 49 breaks caught`.
+- `python3 scripts/break_tests.py`: `52 of 52 breaks caught`.
 - `cargo test -p tool_core --release --test probe -- --ignored --nocapture`: a decade's numbers for two seeds, for tuning.
 - `./scripts/publish.sh`, then `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles python3 tests/browser/check.py`.
 
@@ -52,7 +52,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 ## Open for the person
 
 - R2.1: the browser check now allows one worker. Decide whether to keep that change here and whether Builder should carry a worker kit.
-- R2.17: under the T2 rules both of the chat's claims mostly vanish (founders 0.28% against 0.16%; the observer places 99.8% of resale money right). Decide whether the group wants a world where they hold.
+- R2.17: under the T2 rules the hiding claim is gone (the observer places 99.8% of resale money right) and the founders' edge shrank to 1.65 times their control (0.320% against 0.194%, R2.20; the first figures were rounded wrong). Skill decides who ends up with the money (R2.21). Decide whether the group wants a world where the claims hold more strongly.
 - Rule choices left open for you: pay split equally (R2.5), violations carry no sanction (R2.6), no zero-intelligence DRI yet (R2.4).
 
 ## Mistakes so far

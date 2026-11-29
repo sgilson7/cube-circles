@@ -341,5 +341,26 @@
     "find": "for _ in 0..1 + p.market_rounds.max(0) {",
     "replace": "for _ in 0..1 {",
     "test": "customers_spend_what_a_sold_out_offer_cannot_take"
+  },
+  {
+    "name": "shares lose their places",
+    "file": "crates/core/src/view.rs",
+    "find": "let unit = 10_i64.pow(4 - places);",
+    "replace": "let unit = 1;",
+    "test": "shares_are_written_to_three_figures"
+  },
+  {
+    "name": "holdings always show in coins",
+    "file": "crates/core/src/view.rs",
+    "find": "if self.view.shares {",
+    "replace": "if false {",
+    "test": "holdings_show_as_shares_until_coins_are_chosen"
+  },
+  {
+    "name": "choosing shares keeps coins",
+    "file": "crates/core/src/api.rs",
+    "find": "\"shares\" => true,",
+    "replace": "\"shares\" => false,",
+    "test": "holdings_show_as_shares_until_coins_are_chosen"
   }
 ]

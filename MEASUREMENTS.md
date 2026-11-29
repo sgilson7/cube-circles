@@ -18,6 +18,9 @@ The state measured rather than recalled, so later changes can be compared with i
 | Where the money goes, T1 rules | scratch program over `tool_core`, seeds cube, pizza, 1 to 6, years 16 to 20 of 20 | materials 85% of customer money, pay 15%; 2.04 million of 4.10 million budget spent a week; median price 62; 44% of required purchases failed; Gini 0.32; founders 0.78% against 0.15%; observer 53% against 96% | 2026-11-28 |
 | Where the money goes, T2 rules | the same program and seeds | materials 47%, pay 53%; 4.07 million spent a week; median price 112; no failed required purchases; Gini 0.07; founders 0.28% against 0.16%; observer 99.8% against 97.6% | 2026-11-28 |
 | Breaks caught, T2 | `python3 scripts/break_tests.py` | 49 of 49, after two rows were pointed at rewritten lines | 2026-11-28 |
+| Why total money levels off, T2 rules | scratch program over `tool_core`, 8 seeds (default) and 3 seeds (variants), years 16 to 20 | 38.70 million held against 18 x (customer money - materials) = 38.74 million; the same level from 0.5, 4.1, 25.6 and 102 million at the start; none from 0; within 5% by week 35 | 2026-11-28 |
+| Who ends up with the money, T2 rules | the same, per circle, money in millionths | wealth against skill: Spearman 0.97 (0.99 inside a cube); 98% of variance within cubes; equal skill gives Gini 0.007 against 0.073; founders 0.320% against 0.194% for their control (R2.20, R2.21) | 2026-11-28 |
+| Breaks caught, T3 | `python3 scripts/break_tests.py` | 52 of 52 | 2026-11-28 |
 
 ## Not measured
 

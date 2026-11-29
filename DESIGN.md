@@ -40,4 +40,4 @@ How PLAN.md rows 3 to 15 are built. Decisions made here alone are also rows in `
 
 - Levels: world (cube of rings) → ring → cube → circle → person, with a breadcrumb. A draw list of integer-coordinate shapes (line, circle, rect, poly, text) each with a class and an optional action; tiers (quintiles by money held) carried by a class and a text label, never colour alone.
 - Panels: kv tables, ranked tables (rings, cubes, circles, people by money held, revenue or profit over 4 weeks, growth over 13 weeks), transactions (filter by entity and kind, paged), commitments, sparkline bars, founders and observer and results panels. Every row can carry an action (inspect, set founders, open ledger).
-- Controls: play, pause, step, speed (1, 4, 16, 52 weeks a second, as weeks per tick and ms per tick), jump to week (replays from 0), new seed.
+- Controls: play, pause, step, speed (1, 4, 16, 52 weeks a second, as weeks per tick and ms per tick), jump to week (replays from 0), new seed; since T3 (R2.19), Shares or Coins for holdings, Shares by default.

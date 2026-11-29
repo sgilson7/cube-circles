@@ -65,6 +65,14 @@ def run(page, check, engine):
     commitments = page.locator("#commitments tbody tr").count()
     # Circle 1-1-1 has 3 cube edges, each both ways: at least 6 commitments
     check(commitments >= 6, f"a circle shows its week's required purchases ({commitments})")
+    # holdings show as shares by default; Coins shows the amounts
+    wealth = f"#place dt:text-is('{STRINGS['kv.wealth']}') + dd"
+    check(page.inner_text(wealth).endswith("%"), f"a circle's wealth shows as a share of all money ({page.inner_text(wealth)})")
+    page.click(f"#controls button:text-is('{STRINGS['control.coins']}')")
+    page.wait_for_selector(f"#controls button.current:text-is('{STRINGS['control.coins']}')")
+    check(page.inner_text(wealth).replace(",", "").isdigit(), f"choosing Coins shows the circle's wealth in coins ({page.inner_text(wealth)})")
+    page.click(f"#controls button:text-is('{STRINGS['control.shares']}')")
+    page.wait_for_selector(f"#controls button.current:text-is('{STRINGS['control.shares']}')")
     page.click("#members tbody tr >> nth=0")
     page.wait_for_selector("#crumbs button >> nth=4")
     check(page.inner_text("#crumbs button >> nth=4") == "Person 1-1-1-1", "the first member is Person 1-1-1-1")

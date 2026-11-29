@@ -94,6 +94,9 @@ pub struct ViewState {
     pub tx_focus: bool,
     pub tx_all_weeks: bool,
     pub tx_page: usize,
+    /// Holdings (wealth, cash, savings) as shares of all money in the run
+    /// rather than coins (T3).
+    pub shares: bool,
 }
 
 /// The observer's two scores for one week.
@@ -253,6 +256,7 @@ impl Session {
                 tx_focus: false,
                 tx_all_weeks: false,
                 tx_page: 0,
+                shares: true,
             },
             playing: true,
             speed,
@@ -474,6 +478,13 @@ impl Session {
                     .ok_or_else(|| format!("There is no tab \"{value}\"."))?;
             }
             "look" => self.look(value)?,
+            "units" => {
+                self.view.shares = match value {
+                    "shares" => true,
+                    "coins" => false,
+                    other => return Err(format!("There are no units \"{other}\".")),
+                };
+            }
             "rank.level" => {
                 self.view.rank_level = match value {
                     "rings" => RankLevel::Rings,

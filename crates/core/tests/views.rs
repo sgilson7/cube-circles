@@ -110,3 +110,42 @@ fn the_page_learns_the_hand_worked_counts_from_the_glossary() {
     );
     assert!(def("Required purchase").starts_with("The 10 units"));
 }
+
+/// The value of the row labelled `key` in the panel `id` of a ui reply.
+fn kv(out: &str, id: &str, key: &str) -> String {
+    let v: serde_json::Value = serde_json::from_str(out).unwrap();
+    let panel = v["ok"]["panels"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == id)
+        .unwrap_or_else(|| panic!("no panel {id}"));
+    let row = panel["kv"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r[0] == key)
+        .unwrap_or_else(|| panic!("no row {key}"));
+    row[1].as_str().unwrap().to_string()
+}
+
+#[test]
+fn holdings_show_as_shares_until_coins_are_chosen() {
+    let mut s = session();
+    s.act("pause", "");
+    s.act("jump", "0");
+    // before the first week every circle holds its 8,000 starting coins
+    // and nobody has savings: 8,000 of 512 x 8,000 is 1/512, 0.195%
+    let out = s.act("look", "circle:0");
+    assert_eq!(kv(&out, "place", "Wealth"), "0.195%");
+    assert_eq!(kv(&out, "place", "Cash"), "0.195%");
+    let out = s.act("units", "coins");
+    assert_eq!(kv(&out, "place", "Wealth"), "8,000");
+    let out = s.act("units", "shares");
+    assert_eq!(kv(&out, "place", "Wealth"), "0.195%");
+    // an unknown unit is reported and changes nothing
+    let out = s.act("units", "pints");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["ok"]["message"], "There are no units \"pints\".");
+    assert_eq!(kv(&out, "place", "Wealth"), "0.195%");
+}
