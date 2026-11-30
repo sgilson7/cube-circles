@@ -15,11 +15,11 @@
 //! for that reason.
 #![allow(clippy::needless_range_loop)]
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 use serde::Serialize;
 
-use crate::layout::{Layout, Link};
+use crate::layout::{corner_neighbours, Layout, Link};
 use crate::rng::Rng;
 
 /// What each keyed draw is for (`Rng::keyed`).
@@ -70,6 +70,24 @@ pub struct Params {
     /// Whether required purchases happen (the observer's comparison run
     /// turns them off).
     pub required: bool,
+    /// Whether a violated commitment carries over (T7): its units are
+    /// added to what the buyer owes that seller the next time the two are
+    /// linked. Off: a violation is only recorded.
+    pub carry_over: bool,
+    /// Whether a buyer that cannot pay may delegate the purchase (T7,
+    /// Singh's delegate): the circle of its own cube with the most cash
+    /// buys in its place and takes the goods, if it holds at least
+    /// `delegate_margin` times the amount.
+    pub delegate: bool,
+    pub delegate_margin: i64,
+    /// Whether a seller may release a buyer that cannot pay (T7, Singh's
+    /// release): it does when the buyer kept its last `release_record`
+    /// commitments to it and the seller holds at least `release_margin`
+    /// times the amount. A release ends the commitment with nothing owed
+    /// and starts the buyer's record again.
+    pub release: bool,
+    pub release_record: i64,
+    pub release_margin: i64,
     /// Most units a DRI buys from one neighbour for resale in a week.
     pub optional_units: i64,
     /// Units a DRI buys each week of the most appealing product it is
@@ -151,6 +169,12 @@ impl Params {
             required_spread: 8,
             required_at_posted: false,
             required: true,
+            carry_over: false,
+            delegate: false,
+            delegate_margin: 2,
+            release: false,
+            release_record: 4,
+            release_margin: 4,
             optional_units: 10,
             visibility_units: 5,
             visibility_appeal: true,
@@ -191,7 +215,10 @@ impl Params {
     /// highest price. A circle has at most 8 links: 3 cube edges, 2 ring
     /// links and 3 edges of the cube of rings.
     pub fn income_max(&self) -> i64 {
-        self.budget + 8 * (self.required_units + self.required_spread + self.optional_units) * self.price_max
+        // A carried-over purchase can double what one link owes (T7).
+        let carry = if self.carry_over { 2 } else { 1 };
+        let required = carry * (self.required_units + self.required_spread);
+        self.budget + 8 * (required + self.optional_units) * self.price_max
     }
     /// A circle's cash after pay stays below this (CC-14): pay takes at
     /// least a tenth, so cash after pay is at most nine tenths of (cash +
@@ -262,6 +289,13 @@ pub enum Status {
     Short,
     /// The buyer could not pay; nothing moved.
     Violated,
+    /// The buyer could not pay and the seller let it off (T7); nothing
+    /// moved and nothing is owed.
+    Released,
+    /// The buyer could not pay and a circle of its cube bought in its
+    /// place (T7); the money and goods moved between that circle and the
+    /// seller.
+    Delegated,
     /// Not a commitment.
     Plain,
 }
@@ -297,6 +331,8 @@ pub struct Commitment {
     pub units: i64,
     pub price: i64,
     pub status: Status,
+    /// The circle that paid: the buyer, or the circle it delegated to.
+    pub payer: u32,
 }
 
 /// Units of another circle's product held for resale.
@@ -318,6 +354,8 @@ pub struct Totals {
     pub discharged: u32,
     pub short: u32,
     pub violated: u32,
+    pub released: u32,
+    pub delegated: u32,
     pub optional_count: u32,
     pub outside_units: i64,
     pub spoiled: i64,
@@ -378,6 +416,12 @@ pub struct World {
 
     pub links: Vec<Link>,
     pub commitments: Vec<Commitment>,
+    /// Units a buyer still owes a seller from violated commitments, added
+    /// to its next purchase from that seller (T7, `carry_over`).
+    pub backlog: BTreeMap<(u32, u32), i64>,
+    /// Commitments in a row each buyer has kept to each seller (T7,
+    /// `release`).
+    pub kept: BTreeMap<(u32, u32), i64>,
     pub flows: Vec<Flow>,
     pub txs: VecDeque<Vec<Tx>>,
     pub totals: Vec<Totals>,
@@ -541,6 +585,8 @@ impl World {
             money_out: 0,
             links: Vec::new(),
             commitments: Vec::new(),
+            backlog: BTreeMap::new(),
+            kept: BTreeMap::new(),
             flows: Vec::new(),
             txs: VecDeque::new(),
             totals: Vec::new(),
@@ -816,11 +862,51 @@ impl World {
         self.week += 1;
     }
 
+    /// One required purchase: this week's draw plus anything carried over
+    /// from a violated commitment between the two (T7).
     fn required_purchase(
         &mut self,
         w: u32,
         buyer: u32,
         seller: u32,
+        txs: &mut Vec<Tx>,
+        t: &mut Totals,
+    ) -> Commitment {
+        let carried = self.backlog.remove(&(buyer, seller)).unwrap_or(0);
+        let owed = self.required_size(w, buyer, seller) + carried;
+        self.commit(w, buyer, seller, owed, txs, t)
+    }
+
+    /// The circle of `buyer`'s own cube that would buy `amount` in its
+    /// place: the one with the most cash, if that is at least
+    /// `delegate_margin` times the amount (the lowest number on a tie).
+    /// Never the seller.
+    pub fn delegate_for(&self, buyer: u32, seller: u32, amount: i64) -> Option<u32> {
+        let base = buyer / 8 * 8;
+        let need = self.params.delegate_margin * amount;
+        corner_neighbours(buyer % 8)
+            .iter()
+            .map(|&k| base + k)
+            .filter(|&d| d != seller && self.cash[d as usize] >= need)
+            .max_by(|&a, &b| self.cash[a as usize].cmp(&self.cash[b as usize]).then(b.cmp(&a)))
+    }
+
+    /// Whether `seller` lets `buyer` off a purchase of `amount` it cannot
+    /// pay: the buyer kept its last `release_record` commitments to this
+    /// seller, and the seller holds at least `release_margin` times the
+    /// amount.
+    pub fn would_release(&self, buyer: u32, seller: u32, amount: i64) -> bool {
+        let record = self.kept.get(&(buyer, seller)).copied().unwrap_or(0);
+        record >= self.params.release_record
+            && self.cash[seller as usize] >= self.params.release_margin * amount
+    }
+
+    fn commit(
+        &mut self,
+        w: u32,
+        buyer: u32,
+        seller: u32,
+        owed: i64,
         txs: &mut Vec<Tx>,
         t: &mut Totals,
     ) -> Commitment {
@@ -830,11 +916,25 @@ impl World {
         } else {
             self.reference[s / 8]
         };
-        let owed = self.required_size(w, buyer, seller);
         let units = owed.min(self.own[s]);
         let amount = units * price;
+        // A buyer that cannot pay first asks its cube (the debtor's move),
+        // then the seller may let it off (the creditor's move).
+        let mut payer = buyer;
         let status = if self.cash[b] < amount {
-            Status::Violated
+            let delegate = if self.params.delegate {
+                self.delegate_for(buyer, seller, amount)
+            } else {
+                None
+            };
+            if let Some(d) = delegate {
+                payer = d;
+                Status::Delegated
+            } else if self.params.release && self.would_release(buyer, seller, amount) {
+                Status::Released
+            } else {
+                Status::Violated
+            }
         } else if units < owed {
             Status::Short
         } else {
@@ -842,20 +942,36 @@ impl World {
         };
         match status {
             Status::Violated => t.violated += 1,
+            Status::Released => t.released += 1,
+            Status::Delegated => t.delegated += 1,
             Status::Short => t.short += 1,
             _ => t.discharged += 1,
         }
-        if status != Status::Violated && units > 0 {
-            self.cash[b] -= amount;
+        let record = self.kept.entry((buyer, seller)).or_insert(0);
+        match status {
+            Status::Discharged | Status::Short => *record += 1,
+            Status::Violated | Status::Released => *record = 0,
+            _ => {}
+        }
+        // What carries over is at most one purchase's worth, so a buyer that
+        // keeps failing owes a bounded amount.
+        if status == Status::Violated && self.params.carry_over {
+            let most = self.params.required_units + self.params.required_spread;
+            self.backlog.insert((buyer, seller), owed.min(most));
+        }
+        let moves = matches!(status, Status::Discharged | Status::Short | Status::Delegated);
+        let p = payer as usize;
+        if moves && units > 0 {
+            self.cash[p] -= amount;
             self.cash[s] += amount;
             self.own[s] -= units;
             self.moved[s] += units;
-            add_lot(&mut self.lots[b], seller, units);
+            add_lot(&mut self.lots[p], seller, units);
             self.revenue_week[s] += amount;
-            self.spent_week[b] += amount;
+            self.spent_week[p] += amount;
             t.required_money += amount;
             self.flows.push(Flow {
-                buyer,
+                buyer: payer,
                 seller,
                 amount,
                 required: true,
@@ -864,10 +980,10 @@ impl World {
         txs.push(Tx {
             week: w,
             kind: Kind::Required,
-            from: buyer,
+            from: payer,
             to: seller,
-            units: if status == Status::Violated { 0 } else { units },
-            amount: if status == Status::Violated { 0 } else { amount },
+            units: if moves { units } else { 0 },
+            amount: if moves { amount } else { 0 },
             source: seller,
             status,
         });
@@ -878,6 +994,7 @@ impl World {
             units: owed,
             price,
             status,
+            payer,
         }
     }
 
@@ -1421,6 +1538,106 @@ mod tests {
         assert_eq!(c.status, Status::Short);
         assert_eq!(w.own[1], 0);
         assert_eq!(w.cash[1], 8_000 + 400);
+    }
+
+    /// A world where buyer 0 owes seller 1 exactly 10 units at 100 and
+    /// has 999, one coin short.
+    fn short_buyer(p: Params) -> World {
+        let mut p = p;
+        p.required_spread = 0;
+        let mut w = World::new(p, 1, true);
+        w.own[1] = 50;
+        w.reference[0] = 100;
+        w.cash[0] = 999;
+        w
+    }
+
+    #[test]
+    fn a_violated_commitment_carries_over_once() {
+        let mut p = small();
+        p.carry_over = true;
+        let mut w = short_buyer(p);
+        let mut t = Totals::default();
+        let c = w.required_purchase(0, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!(c.status, Status::Violated);
+        assert_eq!(w.backlog.get(&(0, 1)), Some(&10));
+        // A second violation owes 20, but at most one purchase (10) carries.
+        let c = w.required_purchase(1, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!((c.status, c.units), (Status::Violated, 20));
+        assert_eq!(w.backlog.get(&(0, 1)), Some(&10));
+        // With cash it buys 10 + 10 = 20 units for 2,000 and owes nothing.
+        w.cash[0] = 2_000;
+        let c = w.required_purchase(2, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!((c.status, c.units), (Status::Discharged, 20));
+        assert_eq!((w.cash[0], w.own[1]), (0, 30));
+        assert_eq!(w.backlog.get(&(0, 1)), None);
+        // Without the rule a violation leaves nothing owed.
+        let mut w = short_buyer(small());
+        w.required_purchase(0, 0, 1, &mut Vec::new(), &mut t);
+        assert!(w.backlog.is_empty());
+    }
+
+    #[test]
+    fn a_buyer_that_cannot_pay_delegates_to_the_richest_cube_neighbour() {
+        let mut p = small();
+        p.delegate = true;
+        let mut w = short_buyer(p);
+        // Corner 0's neighbours are 1, 2 and 4; 1 is the seller. Circle 2
+        // holds 1,999, under twice the 1,000 owed; circle 4 holds 5,000.
+        w.cash[2] = 1_999;
+        w.cash[4] = 5_000;
+        let mut t = Totals::default();
+        let c = w.required_purchase(0, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!((c.status, c.payer), (Status::Delegated, 4));
+        assert_eq!((w.cash[0], w.cash[4], w.cash[1]), (999, 4_000, 9_000));
+        assert_eq!(w.lots[4], vec![Lot { source: 1, units: 10 }]);
+        assert_eq!(
+            w.flows.last().map(|f| (f.buyer, f.seller, f.amount)),
+            Some((4, 1, 1_000))
+        );
+        assert_eq!(t.delegated, 1);
+        // With no neighbour holding 2,000 it is violated.
+        w.cash[4] = 1_999;
+        let c = w.required_purchase(1, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!((c.status, c.payer), (Status::Violated, 0));
+    }
+
+    #[test]
+    fn a_seller_releases_a_buyer_that_kept_its_last_four_commitments() {
+        let mut p = small();
+        p.release = true;
+        p.carry_over = true;
+        let mut w = short_buyer(p);
+        let mut t = Totals::default();
+        // Three kept commitments are not enough: violated, record back to 0.
+        w.kept.insert((0, 1), 3);
+        let c = w.required_purchase(0, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!(c.status, Status::Violated);
+        assert_eq!(w.kept.get(&(0, 1)), Some(&0));
+        // Four are: the seller (8,000, at least 4 x 1,000) lets it off,
+        // nothing moves, nothing carries and the record starts again.
+        w.backlog.clear();
+        w.kept.insert((0, 1), 4);
+        let before = (w.cash[0], w.cash[1], w.own[1]);
+        let c = w.required_purchase(1, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!(c.status, Status::Released);
+        assert_eq!((w.cash[0], w.cash[1], w.own[1]), before);
+        assert!(w.backlog.is_empty());
+        assert_eq!(w.kept.get(&(0, 1)), Some(&0));
+        assert_eq!(t.released, 1);
+        // A seller holding 3,999 cannot afford to.
+        w.kept.insert((0, 1), 4);
+        w.cash[1] = 3_999;
+        let c = w.required_purchase(2, 0, 1, &mut Vec::new(), &mut t);
+        assert_eq!(c.status, Status::Violated);
+    }
+
+    #[test]
+    fn a_kept_commitment_adds_to_the_record() {
+        let mut w = short_buyer(small());
+        w.cash[0] = 1_000;
+        w.required_purchase(0, 0, 1, &mut Vec::new(), &mut Totals::default());
+        assert_eq!(w.kept.get(&(0, 1)), Some(&1));
     }
 
     #[test]

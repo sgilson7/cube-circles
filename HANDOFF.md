@@ -22,7 +22,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 | Where | What |
 | --- | --- |
 | `crates/core/src/layout.rs` | circle numbering, cube edges, rotation, the week's links |
-| `crates/core/src/econ.rs` | `Params`, `World::step` (the week, steps 1 to 10), bounds; the T2 rules are the switches `plan_output`, `smooth_price`, `market_rounds` (R2.16) |
+| `crates/core/src/econ.rs` | `Params`, `World::step` (the week, steps 1 to 10), bounds; the T2 rules are the switches `plan_output`, `smooth_price`, `market_rounds` (R2.16); T7's `carry_over`, `delegate`, `release` live in `required_purchase`, `commit`, `delegate_for`, `would_release`, all off by default (R2.28) |
 | `crates/core/src/observer.rs` | the observer's rebuild and scores; traceability measures (T4) |
 | `crates/core/src/stats.rs` | Gini, shares, kurtosis, autocorrelation, the random-exchange run |
 | `crates/core/src/api.rs` | `Session`: three runs, the observer series, every `act` name |
@@ -34,7 +34,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 ## Commands
 
 - `cargo test` (all green), `./scripts/quick-check.sh` while iterating, `./scripts/check.sh` before a publish (`BUILDER CHECK PASSED`).
-- `python3 scripts/break_tests.py`: `60 of 60 breaks caught`.
+- `python3 scripts/break_tests.py`: `64 of 64 breaks caught`.
 - `cargo test -p tool_core --release --test probe -- --ignored --nocapture`: a decade's numbers for two seeds, for tuning.
 - `./scripts/publish.sh`, then `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles python3 tests/browser/check.py`.
 
@@ -54,7 +54,9 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 - R2.1: the browser check now allows one worker. Decide whether to keep that change here and whether Builder should carry a worker kit.
 - R2.24: under the T4 rules both claims hold, because of rules chosen for that (R2.22): founders 2.50 times their control; with required purchases the observer's best guess is right on 46% of resale money against 75% without. Read whether these are the rules you want the friends to see.
 - R2.26 (T5): the searches for the healthiest and the most concentrated economy; report https://claude.ai/artifact/E7jDg6NBWM6WZqaJvs3JiF. The rule-level winners cannot be opened from the page.
-- Rule choices left open for you: pay split equally (R2.5), violations carry no sanction (R2.6), no zero-intelligence DRI yet (R2.4).
+- R2.27 (T6): the reconstruction experiment and the paper, outside the project in `../cube-circles-paper/`; report https://claude.ai/artifact/4TChHzfgQPC1oiG4Mtbqd2.
+- R2.29 and R2.30 (T7): release and delegation are built but off. Delegation moved 16% of money off the links in a lean world; putting it on the page needs the observer to count that money and glossary words. Release as specified almost never fires.
+- Rule choices left open for you: pay split equally (R2.5), violations carry no sanction by default (R2.6; T7's `carry_over` is the optional sanction), no zero-intelligence DRI yet (R2.4).
 
 ## Mistakes so far
 
@@ -65,6 +67,8 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 
 ## What passed
 
+2026-11-29, T7 (not deployed; the switches are off, so the page is unchanged): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`. `./scripts/count-tests.sh`: 112 passed, 1 ignored. `break_tests.py`: 64 of 64 caught.
+
 2026-11-28, commit b89ae4a (T4): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED`; the same browser check against https://sgilson7.github.io/cube-circles passed in three engines (build 8a1bde5c1663). `./scripts/count-tests.sh`: 108 passed, 1 ignored. `break_tests.py`: 60 of 60 caught. More in `MEASUREMENTS.md`.
 
 Tokens (`python3 tools/tokens.py`):
@@ -74,6 +78,7 @@ Tokens (`python3 tools/tokens.py`):
 | 2026-11-28 14:46 | a2584090 | 172 | 172k (call 38) | 355k | 226k | 1 | 38.2M | 23% |
 | 2026-11-28 21:06 | a2584090 | 230 | 172k (call 38) | 358k | 207k | 2 | 46.7M | 20% |
 | 2026-11-28 21:52 | a2584090 | 273 | 172k (call 38) | 358k | 215k | 2 | 57.7M | 20% |
+| 2026-11-29 18:51 | a2584090 | 459 | 172k (call 38) | 410k | 232k | 3 | 105.1M | 25% |
 
 ## The next action
 

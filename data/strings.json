@@ -191,6 +191,8 @@
   "status.discharged": "Discharged",
   "status.short": "Short",
   "status.violated": "Violated",
+  "status.released": "Released",
+  "status.delegated": "Delegated",
   "status.plain": "Done",
   "panel.rank": "Rankings",
   "guide.rank": "Choose what to rank and by what. Click a row to look at it on the map.",

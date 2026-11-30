@@ -1451,6 +1451,8 @@ fn status_text(s: &Session, st: Status) -> String {
         Status::Discharged => "status.discharged",
         Status::Short => "status.short",
         Status::Violated => "status.violated",
+        Status::Released => "status.released",
+        Status::Delegated => "status.delegated",
         Status::Plain => "status.plain",
     })
 }
