@@ -110,6 +110,17 @@ impl Layout {
     /// Every link of one week: the cube edges, then the ring links, then the
     /// edges of the cube of rings.
     pub fn links(&self, week: u32) -> Vec<Link> {
+        let corners = vec![self.contact_corner(week); self.all_cubes() as usize];
+        let cubes = [self.contact_cube(week); RINGS as usize];
+        self.links_with(&corners, &cubes)
+    }
+
+    /// The links for any choice of contacts (T8, research only): `corners`
+    /// gives each cube's contact circle as a corner (one per cube, by cube
+    /// number) and `contact_cubes` each ring's contact cube. The published
+    /// schedule is the case where every cube shares one corner and every
+    /// ring one cube, both set by the week (`links`).
+    pub fn links_with(&self, corners: &[u32], contact_cubes: &[u32]) -> Vec<Link> {
         let mut out = Vec::new();
         let edges = cube_edges();
         for cube in 0..self.all_cubes() {
@@ -121,21 +132,21 @@ impl Layout {
                 });
             }
         }
-        let corner = self.contact_corner(week);
+        let contact =
+            |ring: u32, cube: u32| self.circle(ring, cube, corners[(ring * self.cubes + cube) as usize]);
         for ring in 0..RINGS {
             for cube in 0..self.cubes {
                 out.push(Link {
-                    a: self.circle(ring, cube, corner),
-                    b: self.circle(ring, (cube + 1) % self.cubes, corner),
+                    a: contact(ring, cube),
+                    b: contact(ring, (cube + 1) % self.cubes),
                     kind: LinkKind::Ring,
                 });
             }
         }
-        let cube = self.contact_cube(week);
         for &(x, y) in &edges {
             out.push(Link {
-                a: self.circle(x, cube, corner),
-                b: self.circle(y, cube, corner),
+                a: contact(x, contact_cubes[x as usize]),
+                b: contact(y, contact_cubes[y as usize]),
                 kind: LinkKind::Top,
             });
         }
@@ -217,6 +228,26 @@ mod tests {
             assert_eq!(contact, [1; 8]);
             assert_eq!(corner, [1; 8]);
         }
+    }
+
+    #[test]
+    fn any_contacts_keep_the_link_counts_and_the_published_ones_match_links() {
+        // every cube on corner 3 and every ring on cube 3 is week 11's
+        // published schedule (11 mod 8 = 3 for both)
+        let same = DEFAULT.links_with(&[3; 64], &[3; 8]);
+        assert_eq!(same, DEFAULT.links(11));
+        // cube k's contact corner k mod 8, ring r's contact cube 7 - r
+        let corners: Vec<u32> = (0..64).map(|k| k % 8).collect();
+        let cubes: Vec<u32> = (0..8).map(|r| 7 - r).collect();
+        let l = DEFAULT.links_with(&corners, &cubes);
+        assert_eq!(l.len(), 844);
+        // ring 0's link from cube 0 (corner 0) to cube 1 (corner 1): 0 and 9
+        let ring: Vec<&Link> = l.iter().filter(|k| k.kind == LinkKind::Ring).collect();
+        assert_eq!((ring[0].a, ring[0].b), (0, 9));
+        // the top edge (0, 1) joins ring 0's cube 7 (circle 7*8 + 7 = 63) and
+        // ring 1's cube 6 (cube number 14, corner 6: 14*8 + 6 = 118)
+        let top: Vec<&Link> = l.iter().filter(|k| k.kind == LinkKind::Top).collect();
+        assert_eq!((top[0].a, top[0].b), (63, 118));
     }
 
     #[test]

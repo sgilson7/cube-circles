@@ -44,8 +44,8 @@
  {
   "name": "top links follow the contact cube",
   "file": "crates/core/src/layout.rs",
-  "find": "let cube = self.contact_cube(week);",
-  "replace": "let cube = 0;",
+  "find": "let cubes = [self.contact_cube(week); RINGS as usize];",
+  "replace": "let cubes = [0; RINGS as usize];",
   "test": "top_links_join_the_contact_circles_of_the_contact_cubes"
  },
  {
@@ -446,5 +446,33 @@
   "find": "Status::Discharged | Status::Short => *record += 1,",
   "replace": "Status::Discharged | Status::Short => *record += 0,",
   "test": "a_kept_commitment_adds_to_the_record"
+ },
+ {
+  "name": "a frozen schedule keeps week 0's contacts",
+  "file": "crates/core/src/econ.rs",
+  "find": "1 => l.links(0),",
+  "replace": "1 => l.links(w),",
+  "test": "a_frozen_schedule_keeps_week_zeros_contacts"
+ },
+ {
+  "name": "a random schedule draws each cube's contact",
+  "file": "crates/core/src/econ.rs",
+  "find": ".map(|k| Rng::keyed(self.seed, w, k, purpose::SCHEDULE).below(8))",
+  "replace": ".map(|_k| 0)",
+  "test": "a_random_schedule_keeps_the_link_counts_and_replays"
+ },
+ {
+  "name": "link activation drops links",
+  "file": "crates/core/src/econ.rs",
+  "find": "if a >= 1000 {",
+  "replace": "if a >= 0 {",
+  "test": "link_activation_drops_links_and_their_purchases"
+ },
+ {
+  "name": "a top link uses each ring's own contact cube",
+  "file": "crates/core/src/layout.rs",
+  "find": "b: contact(y, contact_cubes[y as usize]),",
+  "replace": "b: contact(y, contact_cubes[0]),",
+  "test": "any_contacts_keep_the_link_counts_and_the_published_ones_match_links"
  }
 ]

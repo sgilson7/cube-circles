@@ -33,6 +33,8 @@ pub mod purpose {
     pub const SLIP: u32 = 7;
     pub const EXCHANGE: u32 = 8;
     pub const REQUIRED: u32 = 9;
+    pub const SCHEDULE: u32 = 10;
+    pub const ACTIVATION: u32 = 11;
 }
 
 /// Every number a rule uses. Permille values are thousandths.
@@ -152,6 +154,15 @@ pub struct Params {
     /// permille. Strength 0 means no founders.
     pub founders: u32,
     pub founders_strength: i64,
+    /// Research only (T8): how contacts are chosen. 0 the published weekly
+    /// rotation; 1 frozen at week 0's contacts; 2 each cube's contact
+    /// circle and each ring's contact cube drawn afresh every week (the same
+    /// number of links as the published schedule).
+    pub schedule: u32,
+    /// Research only (T8): the chance, permille, that a scheduled link
+    /// trades this week. A link that does not trade has no required
+    /// purchases and no optional ones. 1000 keeps every link.
+    pub link_activation: i64,
 }
 
 impl Params {
@@ -207,6 +218,8 @@ impl Params {
             skill_high: 1300,
             founders: 0,
             founders_strength: 400,
+            schedule: 0,
+            link_activation: 1000,
         }
     }
 
@@ -415,6 +428,9 @@ pub struct World {
     pub money_out: i64,
 
     pub links: Vec<Link>,
+    /// This week's scheduled links before `link_activation` drops any (T8);
+    /// equal to `links` by default.
+    pub scheduled: Vec<Link>,
     pub commitments: Vec<Commitment>,
     /// Units a buyer still owes a seller from violated commitments, added
     /// to its next purchase from that seller (T7, `carry_over`).
@@ -584,6 +600,7 @@ impl World {
             money_in: 0,
             money_out: 0,
             links: Vec::new(),
+            scheduled: Vec::new(),
             commitments: Vec::new(),
             backlog: BTreeMap::new(),
             kept: BTreeMap::new(),
@@ -674,7 +691,8 @@ impl World {
         let last_moved = std::mem::replace(&mut self.moved, vec![0; circles]);
 
         // 1. Rotate: this week's links follow the contact circles and cubes.
-        self.links = l.links(w);
+        self.scheduled = self.schedule_links(w);
+        self.links = self.active_links(w);
 
         // 2. Produce what cash covers.
         for c in 0..circles {
@@ -860,6 +878,41 @@ impl World {
         }
         self.totals.push(t);
         self.week += 1;
+    }
+
+    /// The week's scheduled links under `schedule` (T8).
+    pub fn schedule_links(&self, w: u32) -> Vec<Link> {
+        let l = self.layout();
+        match self.params.schedule {
+            0 => l.links(w),
+            1 => l.links(0),
+            _ => {
+                let corners: Vec<u32> = (0..l.all_cubes())
+                    .map(|k| Rng::keyed(self.seed, w, k, purpose::SCHEDULE).below(8))
+                    .collect();
+                let cubes: Vec<u32> = (0..crate::layout::RINGS)
+                    .map(|r| Rng::keyed(self.seed, w, l.all_cubes() + r, purpose::SCHEDULE).below(l.cubes))
+                    .collect();
+                l.links_with(&corners, &cubes)
+            }
+        }
+    }
+
+    /// The scheduled links that trade this week: each kept with chance
+    /// `link_activation` permille, drawn by link position (T8).
+    pub fn active_links(&self, w: u32) -> Vec<Link> {
+        let a = self.params.link_activation;
+        if a >= 1000 {
+            return self.scheduled.clone();
+        }
+        self.scheduled
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| {
+                (Rng::keyed(self.seed, w, *i as u32, purpose::ACTIVATION).below(1000) as i64) < a
+            })
+            .map(|(_, k)| *k)
+            .collect()
     }
 
     /// One required purchase: this week's draw plus anything carried over
@@ -1542,6 +1595,62 @@ mod tests {
 
     /// A world where buyer 0 owes seller 1 exactly 10 units at 100 and
     /// has 999, one coin short.
+    #[test]
+    fn a_frozen_schedule_keeps_week_zeros_contacts() {
+        let mut p = small();
+        p.schedule = 1;
+        let w = World::new(p, 1, false);
+        // week 5 would rotate to corner 5 and cube 5; frozen keeps week 0's
+        assert_eq!(w.schedule_links(5), w.layout().links(0));
+        assert_ne!(w.schedule_links(5), w.layout().links(5));
+    }
+
+    #[test]
+    fn a_random_schedule_keeps_the_link_counts_and_replays() {
+        let mut p = small();
+        p.schedule = 2;
+        let w = World::new(p, 7, false);
+        let a = w.schedule_links(3);
+        // 768 cube edges, 64 ring links and 12 top links, as published
+        assert_eq!(a.len(), 844);
+        assert_eq!(
+            a.iter()
+                .filter(|l| l.kind == crate::layout::LinkKind::Cube)
+                .count(),
+            768
+        );
+        assert_eq!(a, w.schedule_links(3));
+        assert_ne!(a, w.schedule_links(4));
+        // contacts no longer share one corner: some ring link joins two
+        // circles on different corners
+        assert!(a
+            .iter()
+            .any(|l| l.kind == crate::layout::LinkKind::Ring && l.a % 8 != l.b % 8));
+    }
+
+    #[test]
+    fn link_activation_drops_links_and_their_purchases() {
+        let mut p = small();
+        p.link_activation = 0;
+        let mut w = World::new(p, 1, false);
+        w.step();
+        assert_eq!(w.scheduled.len(), 844);
+        assert!(w.links.is_empty());
+        assert_eq!(w.totals[0].required_money, 0);
+        assert!(w.commitments.is_empty());
+        let mut p = small();
+        p.link_activation = 500;
+        let mut w = World::new(p, 1, false);
+        w.step();
+        // a kept link is a scheduled one, in schedule order
+        let mut it = w.scheduled.iter();
+        assert!(w.links.iter().all(|k| it.any(|s| s == k)));
+        assert!(!w.links.is_empty() && w.links.len() < 844);
+        let mut w = World::new(small(), 1, false);
+        w.step();
+        assert_eq!(w.links, w.scheduled);
+    }
+
     fn short_buyer(p: Params) -> World {
         let mut p = p;
         p.required_spread = 0;
