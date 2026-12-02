@@ -2,7 +2,7 @@
 
 Stage 9, written by the agent. `C5 Consolidate in your own words`. A fresh session starts from this file, not from memory.
 
-Commit: T9 on `main` (8276e43 and its records), deployed on Sam's word to https://sgilson7.github.io/cube-circles/; before it, 49acc6a (T8, every switch off; T4 was b89ae4a, T3 130460f, T2 51757a7, T1 eeafe53).
+Commit: 1f267e9 (T9), deployed on Sam's word to https://sgilson7.github.io/cube-circles/ (gh-pages ccda993); before it, 49acc6a (T8, every switch off; T4 was b89ae4a, T3 130460f, T2 51757a7, T1 eeafe53).
 
 ## What this is
 
@@ -89,6 +89,6 @@ Read R2.17 and decide whether the group wants a world where the founders' bet an
 
 2026-12-01, T8 (branch `research-t8`; both settings off, so the page is unchanged): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-105859-check.sh-.log). `./scripts/count-tests.sh`: 116 passed, 1 ignored. `break_tests.py`: 68 of 68 caught.
 
-2026-12-01, T9: `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-212857-check.sh-.log); `break_tests.py`: 79 of 79 caught. A scripted click-through of the Rules panel in Chromium switched the rules text and the observer's note, kept `rules=delegation` in the address across a reload, and logged no console error.
+2026-12-01, T9: `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-212857-check.sh-.log); `break_tests.py`: 79 of 79 caught. A scripted click-through of the Rules panel in Chromium switched the rules text and the observer's note, kept `rules=delegation` in the address across a reload, and logged no console error. Live: `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py` ended `BROWSER CHECK PASSED in chromium, firefox, webkit`, and the same click-through passed on the live page.
 
 2026-12-01, deploy of 49acc6a (T6 to T8, all switches off) on Sam's word: `./scripts/publish.sh` ran `./scripts/check.sh` to `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-204729-check.sh-.log), pushed gh-pages f75f552; the live check `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py` ended `BROWSER CHECK PASSED in chromium, firefox, webkit`.
