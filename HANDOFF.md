@@ -2,7 +2,7 @@
 
 Stage 9, written by the agent. `C5 Consolidate in your own words`. A fresh session starts from this file, not from memory.
 
-Commit: b89ae4a (deployed to https://sgilson7.github.io/cube-circles/, T4; T3 was 130460f, T2 51757a7, T1 eeafe53).
+Commit: 49acc6a (deployed to https://sgilson7.github.io/cube-circles/ on 2026-12-01, T8 with every T7 and T8 switch off; T4 was b89ae4a, T3 130460f, T2 51757a7, T1 eeafe53).
 
 ## What this is
 
@@ -56,7 +56,7 @@ Cube Circles is a simulated economy built from a friend's group-chat idea: 512 c
 - R2.26 (T5): the searches for the healthiest and the most concentrated economy; report https://claude.ai/artifact/E7jDg6NBWM6WZqaJvs3JiF. The rule-level winners cannot be opened from the page.
 - R2.27 (T6): the reconstruction experiment and the paper, outside the project in `../cube-circles-paper/`; report https://claude.ai/artifact/4TChHzfgQPC1oiG4Mtbqd2.
 - R2.34 (T8): the audit of the paper's numbers. Every number reproduces. Where the observer's links cannot carry all the money, the old fill places it anyway by breaking the payers' totals (the numbers stand, with that caveat); the greedy fill leaves about 9% unplaced, so its 39.5% is a score and 35.0% is placed right. The extension's results are in `../cube-circles-paper/research/results-summary.md`. Corrected text is in `../cube-circles-paper/research/audit.md`; whether to tell the NetSci organisers is yours to decide.
-- R2.31 (T8): the research settings `schedule` and `link_activation` are on branch `research-t8`, off by default, not merged into `main` and not deployed.
+- R2.31 (T8): the research settings `schedule` and `link_activation` are off by default, merged into `main` (fast-forward) and deployed with the page unchanged.
 - R2.29 and R2.30 (T7): release and delegation are built but off. Delegation moved 16% of money off the links in a lean world; putting it on the page needs the observer to count that money and glossary words. Release as specified almost never fires.
 - Rule choices left open for you: pay split equally (R2.5), violations carry no sanction by default (R2.6; T7's `carry_over` is the optional sanction), no zero-intelligence DRI yet (R2.4).
 
@@ -86,4 +86,6 @@ Tokens (`python3 tools/tokens.py`):
 
 Read R2.17 and decide whether the group wants a world where the founders' bet and the hiding claim hold; if so, which cash pressure to bring back is the next rule question.
 
-2026-12-01, T8 (branch `research-t8`, not merged, not deployed; both settings off, so the page is unchanged): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-105859-check.sh-.log). `./scripts/count-tests.sh`: 116 passed, 1 ignored. `break_tests.py`: 68 of 68 caught.
+2026-12-01, T8 (branch `research-t8`; both settings off, so the page is unchanged): `./scripts/check.sh` ended `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-105859-check.sh-.log). `./scripts/count-tests.sh`: 116 passed, 1 ignored. `break_tests.py`: 68 of 68 caught.
+
+2026-12-01, deploy of 49acc6a (T6 to T8, all switches off) on Sam's word: `./scripts/publish.sh` ran `./scripts/check.sh` to `BROWSER CHECK PASSED in chromium, firefox, webkit` and `BUILDER CHECK PASSED` (notes/runs/20261201-204729-check.sh-.log), pushed gh-pages f75f552; the live check `BUILDER_ORIGIN=https://sgilson7.github.io/cube-circles .venv/bin/python tests/browser/check.py` ended `BROWSER CHECK PASSED in chromium, firefox, webkit`.

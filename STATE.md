@@ -2,11 +2,11 @@
 
 The project's long-term memory, at most two pages. Rewrite it at each milestone (a stage boundary, a finished feature, a deploy) and before a handoff. After a compaction or in a new session, read this file and ask `tools/ask.py` for cards; do not re-read files it already summarises. `scripts/context_check.py` checks its size, its commit and the cards it cites.
 
-Commit: 1043edc on `main` (T6 and T7); T8 is on branch `research-t8`, tagged baseline `research-baseline-1043edc`.
+Commit: 49acc6a on `main` (T6 to T8; `research-t8` fast-forwarded into `main`), baseline tag `research-baseline-1043edc`.
 
 ## Where the build is
 
-Live: b89ae4a (T4). T7 built, not deployed (switches off). T8 (research for the paper after the NetSci submission): two research settings in the core, `schedule` and `link_activation`, off by default, on branch `research-t8` (R2.31). With them off, the historical experiments replay byte for byte (R2.33). The research harness, data and analysis live outside the project in `../cube-circles-paper/research/` (REPRODUCE.md there). 68 of 68 breaks caught; 116 tests.
+Live: 49acc6a (T8), deployed 2026-12-01 on Sam's word; every T7 and T8 switch is off, so the page plays as T4 did. T8 (research for the paper after the NetSci submission): two research settings in the core, `schedule` and `link_activation`, off by default (R2.31). With them off, the historical experiments replay byte for byte (R2.33). The research harness, data and analysis live outside the project in `../cube-circles-paper/research/` (REPRODUCE.md there). 68 of 68 breaks caught; 116 tests.
 
 ## Decisions in force
 
