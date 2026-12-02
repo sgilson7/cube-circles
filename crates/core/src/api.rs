@@ -380,11 +380,16 @@ impl Session {
         if self.params.layout.cubes != 8 {
             q.push_str(&format!("&cubes={}", self.params.layout.cubes));
         }
+        if self.params.delegation() {
+            q.push_str("&rules=delegation");
+        }
         q
     }
 
     fn read_query(&mut self, search: &str) -> Result<(), String> {
         let mut week = 0u32;
+        // An address without `rules` is the published rules.
+        self.params.set_delegation(false);
         for part in search.trim_start_matches('?').split('&') {
             let (k, v) = part.split_once('=').unwrap_or((part, ""));
             match k {
@@ -397,6 +402,7 @@ impl Session {
                 "people" => self.params.layout.people = number(v).unwrap_or(8).clamp(3, 12) as u32,
                 "cubes" => self.params.layout.cubes = number(v).unwrap_or(8).clamp(3, 12) as u32,
                 "week" => week = number(v).unwrap_or(0).max(0) as u32,
+                "rules" => self.params.set_delegation(v == "delegation"),
                 _ => {}
             }
         }
@@ -592,6 +598,19 @@ impl Session {
                 let week = self.main.week;
                 self.rebuild(week);
             }
+            "rules" => {
+                let on = match value {
+                    "published" => false,
+                    "delegation" => true,
+                    _ => return Err(self.text("msg.rules")),
+                };
+                if on != self.params.delegation() {
+                    self.params.set_delegation(on);
+                    self.opened.clear();
+                    let week = self.main.week;
+                    self.rebuild(week);
+                }
+            }
             other => return Err(format!("Unknown action \"{other}\".")),
         }
         self.focus_valid();
@@ -628,6 +647,8 @@ impl Session {
             ("consume", view::pct(p.consume)),
             ("strength", view::pct(p.founders_strength)),
             ("max_opened", MAX_OPENED.to_string()),
+            ("delegate_margin", p.delegate_margin.to_string()),
+            ("lean_budget", view::money(crate::econ::LEAN_BUDGET)),
             ("visibility_step", view::pct(p.visibility_step)),
             ("visibility_sources", p.visibility_sources.to_string()),
             ("sell_target", view::pct(p.sell_target)),
@@ -761,6 +782,30 @@ mod tests {
         assert_eq!(s.opened, vec![1, 2, 3]);
         s.act("ledger.close", "2");
         assert_eq!(s.opened, vec![1, 3]);
+    }
+
+    #[test]
+    fn the_rule_set_is_chosen_on_the_page_and_kept_in_the_address() {
+        let mut s = Session::open(STRINGS, CONF, GLOSSARY);
+        s.act("jump", "3");
+        let v = json(&s.act("rules", "delegation"));
+        assert!(v["ok"].is_object(), "{v}");
+        assert_eq!(s.main.week, 3);
+        assert!(s.params.delegation());
+        assert_eq!(s.params.budget, 32_000);
+        assert!(s.main.params.delegate && s.control.params.delegate && s.unrequired.params.delegate);
+        assert_eq!(s.query(), "?seed=cube&rules=delegation");
+        // an address without the key is the published rules
+        s.act("url.read", "?seed=cube&week=2");
+        assert!(!s.params.delegation());
+        assert_eq!(s.params.budget, 64_000);
+        s.act("url.read", "?seed=cube&rules=delegation");
+        assert!(s.params.delegation());
+        s.act("rules", "published");
+        assert!(!s.params.delegation());
+        assert_eq!(s.query(), "?seed=cube");
+        let bad = json(&s.act("rules", "loose"));
+        assert_eq!(bad["ok"]["message"], s.text("msg.rules"));
     }
 
     #[test]

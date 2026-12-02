@@ -1028,6 +1028,26 @@ fn cube_map(s: &Session, k: u32, tiers: &Tiers) -> Figure {
             ));
         }
     }
+    // Money between two corners that share no edge left the links: a
+    // delegated purchase (T9). Drawn dashed, so the line style and the tip
+    // say it, not a colour.
+    for (&(pa, pb), &amount) in &flows {
+        let (a, b) = (pa % CORNERS, pb % CORNERS);
+        if pa / CORNERS != k || pb / CORNERS != k || (a ^ b).count_ones() == 1 || amount == 0 {
+            continue;
+        }
+        let (x1, y1) = iso(cx, cy, c.cube_scale, a);
+        let (x2, y2) = iso(cx, cy, c.cube_scale, b);
+        let tip = fill(
+            &s.text("tip.offlink"),
+            &[
+                ("a", s.circle_name(pa)),
+                ("b", s.circle_name(pb)),
+                ("ab", money(amount)),
+            ],
+        );
+        shapes.push(with(line(x1, y1, x2, y2, "link offlink"), tip, None));
+    }
     let contact = contacts(s);
     let ring = k / l.cubes;
     let kr = k % l.cubes;
@@ -1273,9 +1293,14 @@ fn week_panel(s: &Session, w: &World) -> Panel {
             s.kv(
                 "kv.required",
                 fill(
-                    &s.text("kv.required.value"),
+                    &s.text(if s.params.delegation() {
+                        "kv.required.value.delegation"
+                    } else {
+                        "kv.required.value"
+                    }),
                     &[
                         ("done", money(t.discharged as i64)),
+                        ("delegated", money(t.delegated as i64)),
                         ("short", money(t.short as i64)),
                         ("violated", money(t.violated as i64)),
                     ],
@@ -2343,7 +2368,11 @@ fn observer(s: &Session) -> Vec<Panel> {
             },
         ],
         pager: Vec::new(),
-        note: s.text("note.observer"),
+        note: if s.params.delegation() {
+            format!("{} {}", s.text("note.observer"), s.text("note.observer.offlink"))
+        } else {
+            s.text("note.observer")
+        },
     };
     let mut worst = s.reading.placed.clone();
     worst.sort_by(|a, b| {
@@ -2615,7 +2644,12 @@ fn about(s: &Session) -> Vec<Panel> {
         Panel {
             id: "rules".into(),
             heading: s.text("panel.rules"),
-            text: (1..=9).map(|i| s.text(&format!("rule.{i}"))).collect(),
+            text: (1..=9)
+                .map(|i| match (i, s.params.delegation()) {
+                    (4, true) => s.text("rule.4.delegation"),
+                    _ => s.text(&format!("rule.{i}")),
+                })
+                .collect(),
             ..Panel::default()
         },
         Panel {
@@ -2631,6 +2665,22 @@ fn about(s: &Session) -> Vec<Panel> {
                 ],
             )],
             actions: size_actions,
+            ..Panel::default()
+        },
+        Panel {
+            id: "ruleset".into(),
+            heading: s.text("panel.ruleset"),
+            text: vec![fill(
+                &s.text("about.ruleset"),
+                &[("lean_budget", money(crate::econ::LEAN_BUDGET))],
+            )],
+            actions: [("published", false), ("delegation", true)]
+                .iter()
+                .map(|&(v, on)| Action {
+                    current: s.params.delegation() == on,
+                    ..s.action("rules", v, &format!("rules.{v}"))
+                })
+                .collect(),
             ..Panel::default()
         },
     ]

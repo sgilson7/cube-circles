@@ -234,8 +234,14 @@ fn totals(pairs: &[Pair], m: &BTreeMap<Pair, i64>) -> (BTreeMap<u32, i64>, BTree
 /// One week's reading. `expected` gives the required amount the observer
 /// expects on a directed link (buyer, seller): 0 when required purchases are
 /// off.
+///
+/// Money off the week's links (a delegated purchase, T9) counts in each
+/// circle's totals and in the scores, and the observer, which knows only
+/// the links, places none of it there: it is misplaced in full, unless an
+/// opened ledger shows it. Under the published rules every flow is on a
+/// link, so these readings equal the earlier ones (R2.35).
 pub fn read(links: &[Link], flows: &[Flow], opened: &[u32], expected: &dyn Fn(u32, u32) -> i64) -> Reading {
-    let pairs = directed_pairs(links);
+    let linked = directed_pairs(links);
     let mut truth: BTreeMap<Pair, i64> = BTreeMap::new();
     let mut opt_truth: BTreeMap<Pair, i64> = BTreeMap::new();
     for f in flows {
@@ -244,12 +250,26 @@ pub fn read(links: &[Link], flows: &[Flow], opened: &[u32], expected: &dyn Fn(u3
             *opt_truth.entry((f.buyer, f.seller)).or_insert(0) += f.amount;
         }
     }
-    let (paid, recv) = totals(&pairs, &truth);
+    let off_link = |p: &Pair| linked.binary_search(p).is_err();
+    // The observer places money on the links, and on an off-link pair only
+    // when an opened ledger shows it.
+    let mut pairs = linked.clone();
+    pairs.extend(
+        truth
+            .keys()
+            .filter(|p| off_link(p) && (opened.contains(&p.0) || opened.contains(&p.1))),
+    );
+    pairs.sort();
+    // Scored over every pair that carried money or was linked.
+    let mut all = linked.clone();
+    all.extend(truth.keys().filter(|p| off_link(p)));
+    all.sort();
+    let (paid, recv) = totals(&all, &truth);
     let estimate = allocate(&pairs, &paid, &recv, &truth, opened);
 
     let mut exp_paid: BTreeMap<u32, i64> = BTreeMap::new();
     let mut exp_recv: BTreeMap<u32, i64> = BTreeMap::new();
-    for &(a, b) in &pairs {
+    for &(a, b) in &linked {
         let e = expected(a, b);
         *exp_paid.entry(a).or_insert(0) += e;
         *exp_recv.entry(b).or_insert(0) += e;
@@ -267,7 +287,7 @@ pub fn read(links: &[Link], flows: &[Flow], opened: &[u32], expected: &dyn Fn(u3
         opened,
     );
 
-    let placed = pairs
+    let placed = all
         .iter()
         .map(|&(a, b)| Placed {
             buyer: a,
@@ -277,10 +297,10 @@ pub fn read(links: &[Link], flows: &[Flow], opened: &[u32], expected: &dyn Fn(u3
         })
         .filter(|p| p.estimate != 0 || p.truth != 0)
         .collect();
-    let (attribution, chance, bits, max_bits, anonymity) = traceability(&pairs, &opt_estimate, &opt_truth);
+    let (attribution, chance, bits, max_bits, anonymity) = traceability(&linked, &opt_estimate, &opt_truth);
     Reading {
-        score: score(&pairs, &estimate, &truth),
-        optional_score: score(&pairs, &opt_estimate, &opt_truth),
+        score: score(&all, &estimate, &truth),
+        optional_score: score(&all, &opt_estimate, &opt_truth),
         attribution,
         chance,
         bits,
@@ -362,6 +382,38 @@ mod tests {
         let r = read(&links, &flows, &[], &|_, _| 0);
         assert_eq!(r.score, 1000);
         assert_eq!(r.total, 400);
+    }
+
+    // Money off the links (T9). Links 0-1 and 0-2; circle 0 pays 1 300
+    // on a link and 3 100 off the links, as a delegate would. Seen: 0 paid
+    // 400; 1 received 300, 2 received 0, 3 received 100. The observer
+    // shares 0's 400 over its partners 1 and 2 in proportion to 300 and 0:
+    // 400 on 0-1, nothing on 0-2, nothing off the links. Error: 100 on 0-1
+    // and 100 on 0-3, of 400; score 1000 - 500 x 200 / 400 = 750.
+    #[test]
+    fn money_off_the_links_counts_as_misplaced() {
+        let links = [link(0, 1), link(0, 2)];
+        let flows = [flow(0, 1, 300, true), flow(0, 3, 100, true)];
+        let r = read(&links, &flows, &[], &|_, _| 0);
+        assert_eq!(r.total, 400);
+        assert_eq!(r.score, 750);
+        let off = r.placed.iter().find(|p| (p.buyer, p.seller) == (0, 3)).unwrap();
+        assert_eq!((off.estimate, off.truth), (0, 100));
+        let on = r.placed.iter().find(|p| (p.buyer, p.seller) == (0, 1)).unwrap();
+        assert_eq!((on.estimate, on.truth), (400, 300));
+    }
+
+    // The same week with circle 3's ledger opened: 0 to 3 is shown, 100.
+    // What is left of 0's total, 300, goes to 1 (received 300) and 2
+    // (received 0): 300 on 0-1. Every coin is placed right: 1000.
+    #[test]
+    fn an_opened_ledger_shows_its_money_off_the_links() {
+        let links = [link(0, 1), link(0, 2)];
+        let flows = [flow(0, 1, 300, true), flow(0, 3, 100, true)];
+        let r = read(&links, &flows, &[3], &|_, _| 0);
+        assert_eq!(r.score, 1000);
+        let off = r.placed.iter().find(|p| (p.buyer, p.seller) == (0, 3)).unwrap();
+        assert_eq!((off.estimate, off.truth), (100, 100));
     }
 
     // A path 0 - 1 - 2. 0 pays 1 100; 2 pays 1 100; 1 pays 0 100.

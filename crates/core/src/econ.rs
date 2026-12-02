@@ -223,6 +223,24 @@ impl Params {
         }
     }
 
+    /// Whether these are the page's second rule set (T9): rigid commitments
+    /// with delegation in a lean world.
+    pub fn delegation(&self) -> bool {
+        self.delegate
+    }
+
+    /// Switches between the published rules and the page's second rule set
+    /// (T9): violated commitments carry over, a buyer that cannot pay
+    /// delegates, and each cube's outside budget is `LEAN_BUDGET`, where the
+    /// T7 experiment found delegation acting (R2.30). Off puts the three back
+    /// to the published values; every other setting is kept.
+    pub fn set_delegation(&mut self, on: bool) {
+        let d = Params::defaults(self.layout);
+        self.carry_over = on || d.carry_over;
+        self.delegate = on || d.delegate;
+        self.budget = if on { LEAN_BUDGET } else { d.budget };
+    }
+
     /// The most money a circle can take in a week: the whole of its cube's
     /// outside budget, plus every link's required and optional sales at the
     /// highest price. A circle has at most 8 links: 3 cube edges, 2 ring
@@ -312,6 +330,10 @@ pub enum Status {
     /// Not a commitment.
     Plain,
 }
+
+/// Each cube's outside budget under the page's second rule set (T9): the
+/// budget of the T7 experiment's comparison, where delegation acts (R2.30).
+pub const LEAN_BUDGET: i64 = 32_000;
 
 /// Who is on each end of a movement besides circles.
 pub const OUTSIDE: u32 = u32::MAX;

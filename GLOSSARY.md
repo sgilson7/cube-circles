@@ -14,6 +14,10 @@ Where slush comes out. Each line has up to {line.spouts} spouts.
 Not: tap, dispenser, nozzle
 -->
 
+### Carry-over
+
+Under rigid commitments, the units of a violated commitment are added to what the buyer owes that seller the next time the two are linked, up to one purchase's worth.
+
 ### Circle
 
 A group of {people} people who make one product together and sell it. Each circle sits at a corner of a cube.
@@ -22,7 +26,7 @@ Not: team, cell, downline
 
 ### Commitment
 
-A required purchase as a promise for one week, between one buyer and one seller. It ends discharged, short when the seller had too little stock, or violated when the buyer could not pay.
+A required purchase as a promise for one week, between one buyer and one seller. It ends discharged, short when the seller had too little stock, or violated when the buyer could not pay. Under rigid commitments it can also end delegated.
 
 ### Contact circle
 
@@ -39,6 +43,10 @@ Eight circles at the corners of a cube. Circles that share an edge buy from each
 ### Cube of rings
 
 The whole world: a ring at each of the eight corners of a cube, {circles} circles and {persons} people.
+
+### Delegation
+
+Under rigid commitments, a buyer that cannot pay a required purchase passes it to the richest of its cube partners holding at least {delegate_margin} times the price. That circle pays the seller and takes the goods. The two need not be linked, so the money can move off the week's links.
 
 ### DRI
 
@@ -83,6 +91,10 @@ The price of a required purchase: the middle of the seller's cube's posted price
 The units each circle must buy each week from every circle it is linked to, at the seller's cube's reference price: {required_units} on average, more or fewer by up to {required_spread} each week, and only the two circles know how many.
 
 Not: fee, tax, dues
+
+### Rigid commitments
+
+The page's second set of rules, from the research: violated commitments carry over, a buyer that cannot pay can use delegation, and each cube's customers spend {lean_budget} coins a week.
 
 ### Ring
 

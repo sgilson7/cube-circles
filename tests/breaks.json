@@ -474,5 +474,82 @@
   "find": "b: contact(y, contact_cubes[y as usize]),",
   "replace": "b: contact(y, contact_cubes[0]),",
   "test": "any_contacts_keep_the_link_counts_and_the_published_ones_match_links"
+ },
+ {
+  "name": "the observer scores money off the links",
+  "file": "crates/core/src/observer.rs",
+  "find": "all.extend(truth.keys().filter(|p| off_link(p)));",
+  "replace": "",
+  "test": "money_off_the_links_counts_as_misplaced"
+ },
+ {
+  "name": "an opened ledger shows its money off the links",
+  "file": "crates/core/src/observer.rs",
+  "find": ".filter(|p| off_link(p) && (opened.contains(&p.0) || opened.contains(&p.1))),",
+  "replace": ".filter(|p| off_link(p) && false),",
+  "test": "an_opened_ledger_shows_its_money_off_the_links"
+ },
+ {
+  "name": "rigid commitments use the lean budget",
+  "file": "crates/core/src/econ.rs",
+  "find": "self.budget = if on { LEAN_BUDGET } else { d.budget };",
+  "replace": "self.budget = d.budget;",
+  "test": "the_rule_switch_sets_three_settings_and_puts_them_back"
+ },
+ {
+  "name": "rigid commitments switch delegation on",
+  "file": "crates/core/src/econ.rs",
+  "find": "self.delegate = on || d.delegate;",
+  "replace": "self.delegate = d.delegate;",
+  "test": "the_second_rule_set_moves_money_off_the_links_and_keeps_the_ledger"
+ },
+ {
+  "name": "a required payment runs from its payer to its seller",
+  "file": "crates/core/src/econ.rs",
+  "find": "buyer: payer,",
+  "replace": "buyer: (payer + 2) % 512,",
+  "test": "under_the_published_rules_every_flow_runs_along_a_link"
+ },
+ {
+  "name": "the address keeps the rule set",
+  "file": "crates/core/src/api.rs",
+  "find": "q.push_str(\"&rules=delegation\");",
+  "replace": "",
+  "test": "the_rule_set_is_chosen_on_the_page_and_kept_in_the_address"
+ },
+ {
+  "name": "an address without rules is the published rules",
+  "file": "crates/core/src/api.rs",
+  "find": "self.params.set_delegation(false);\n        for part",
+  "replace": "for part",
+  "test": "the_rule_set_is_chosen_on_the_page_and_kept_in_the_address"
+ },
+ {
+  "name": "the rules panel says what delegation does",
+  "file": "crates/core/src/view.rs",
+  "find": "(4, true) => s.text(\"rule.4.delegation\"),",
+  "replace": "(4, true) => s.text(\"rule.4\"),",
+  "test": "the_second_rule_set_shows_on_the_map_and_in_the_words"
+ },
+ {
+  "name": "the cube map draws money off the links",
+  "file": "crates/core/src/view.rs",
+  "find": "|| (a ^ b).count_ones() == 1 ||",
+  "replace": "|| (a ^ b).count_ones() >= 1 ||",
+  "test": "the_second_rule_set_shows_on_the_map_and_in_the_words"
+ },
+ {
+  "name": "the observer's note says how money off the links scores",
+  "file": "crates/core/src/view.rs",
+  "find": "format!(\"{} {}\", s.text(\"note.observer\"), s.text(\"note.observer.offlink\"))",
+  "replace": "s.text(\"note.observer\")",
+  "test": "the_second_rule_set_shows_on_the_map_and_in_the_words"
+ },
+ {
+  "name": "the week's counts include delegated purchases",
+  "file": "crates/core/src/view.rs",
+  "find": "\"kv.required.value.delegation\"",
+  "replace": "\"kv.required.value\"",
+  "test": "the_second_rule_set_shows_on_the_map_and_in_the_words"
  }
 ]

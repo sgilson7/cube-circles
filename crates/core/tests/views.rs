@@ -43,8 +43,15 @@ fn problems(out: &str) -> Vec<String> {
 
 #[test]
 fn every_screen_draws_with_every_string_filled() {
+    for rules in ["published", "delegation"] {
+        every_screen(rules);
+    }
+}
+
+fn every_screen(rules: &str) {
     let mut s = session();
     let mut all = Vec::new();
+    all.extend(problems(&s.act("rules", rules)));
     for week in ["0", "60"] {
         all.extend(problems(&s.act("jump", week)));
         for tab in [
@@ -91,7 +98,69 @@ fn every_screen_draws_with_every_string_filled() {
     all.extend(problems(&s.act("play", "")));
     all.sort();
     all.dedup();
-    assert!(all.is_empty(), "unfilled strings: {all:?}");
+    assert!(all.is_empty(), "unfilled strings under {rules}: {all:?}");
+}
+
+/// Thousands with commas, as the page writes counts.
+fn commas(n: u32) -> String {
+    let d = n.to_string();
+    let mut out = String::new();
+    for (i, ch) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+/// Under rigid commitments the cube map draws a delegated payment between
+/// two corners that share no edge as a dotted line with its own tip, the
+/// rules panel says what delegation does, and the observer's note says how
+/// it scores money off the links (T9).
+#[test]
+fn the_second_rule_set_shows_on_the_map_and_in_the_words() {
+    let mut s = session();
+    s.act("pause", "");
+    s.act("rules", "delegation");
+    let mut found = None;
+    while found.is_none() && s.main.week < 1040 {
+        s.step();
+        found = s
+            .main
+            .flows
+            .iter()
+            .find(|f| f.buyer / 8 == f.seller / 8 && ((f.buyer % 8) ^ (f.seller % 8)).count_ones() > 1)
+            .map(|f| (f.buyer, f.seller));
+    }
+    let (a, b) = found.expect("no delegated payment across a cube in the run");
+    let out = s.act("look", &format!("cube:{}", a / 8));
+    assert!(out.contains("link offlink"), "no dotted line for {a} to {b}");
+    let tip = s.text("tip.offlink");
+    let lead = tip.split('{').next().unwrap_or("");
+    let after = &tip[tip.find("{ab}").unwrap() + 4..];
+    assert!(out.contains(after), "no off-link tip: {after}");
+    assert!(lead.is_empty() || out.contains(lead));
+    let week = s.act("look", "world");
+    let t = s.main.totals.last().unwrap();
+    let counts = s
+        .text("kv.required.value.delegation")
+        .replace("{done}", &commas(t.discharged))
+        .replace("{delegated}", &commas(t.delegated))
+        .replace("{short}", &commas(t.short))
+        .replace("{violated}", &commas(t.violated));
+    assert!(week.contains(&counts), "no delegated count: {counts}");
+    let about = s.act("tab", "about");
+    assert!(about.contains(&s.text("rule.4.delegation")));
+    let obs = s.act("tab", "observer");
+    assert!(obs.contains(&s.text("note.observer.offlink")));
+    // the published rules draw neither
+    s.act("rules", "published");
+    let about = s.act("tab", "about");
+    assert!(!about.contains(&s.text("rule.4.delegation")));
+    assert!(about.contains(&s.text("rule.4")));
+    let obs = s.act("tab", "observer");
+    assert!(!obs.contains(&s.text("note.observer.offlink")));
 }
 
 #[test]

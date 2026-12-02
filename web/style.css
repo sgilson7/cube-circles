@@ -86,6 +86,7 @@ svg .link { stroke: var(--line); stroke-width: 2; }
 svg .link.top { stroke: var(--muted); stroke-width: 3; stroke-dasharray: 10 6; }
 svg .link.ring { stroke: var(--ink); stroke-width: 3; }
 svg .link.cube.wide { stroke-width: 4; }
+svg .link.offlink { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 2 5; stroke-linecap: round; }
 svg .spoke { stroke: var(--line); stroke-width: 2; }
 svg .node, svg .hub { stroke: var(--ink); stroke-width: 1.5; }
 svg .node.contact { stroke-width: 4; }
